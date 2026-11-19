@@ -10,7 +10,9 @@ TFG de Matemática Computacional: equidad espacial en el acceso a recursos públ
 - Unidad espacial por defecto: barrio (o sección censal), nunca distrito. Ver D1 en `docs/decisiones.md`.
 - `data/raw/` y `data/processed/` no se versionan. Todo dato procesado tiene que poder regenerarse con un script.
 - Cada implementación de un modelo tiene que corresponder exactamente a su formulación en `docs/metodologia.md`. Si hay que cambiar la fórmula, se cambia primero el documento.
-- Idioma: documentación y memoria en español.
+- **Idioma (D13), sin excepciones:**
+  - **Todo lo relativo al desarrollo, SIEMPRE en inglés:** código, identificadores (variables, funciones, clases, módulos, paquetes, archivos de código), comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama.
+  - **En español:** la documentación (`docs/`, `README`, `CLAUDE.md`), la memoria del TFG y los textos que ve el usuario en la interfaz.
 
 ## Dónde está cada cosa (léelo cuando la tarea lo requiera)
 
@@ -27,10 +29,20 @@ TFG de Matemática Computacional: equidad espacial en el acceso a recursos públ
 - Decisión no trivial (de método, de datos o de alcance) → añadir una entrada en `docs/decisiones.md`.
 - Pregunta abierta resuelta → moverla de «Preguntas abiertas» al apartado correspondiente y registrarla como decisión.
 
-## Estructura
+## Estructura y stack (D10–D12)
 
-- `src/`: código del paquete
+- `backend/`: Python 3.13 con `uv`. Paquete `city_resources`:
+  - `models/`: **librería pura**; no importa nada del resto del paquete
+  - `sources/`: adaptadores por ciudad y fuente
+  - `storage/`: GeoParquet + DuckDB
+  - `api/`: FastAPI, solo para escenarios y optimización
+  - `cities/`: un `.toml` por ciudad
+- `frontend/`: Svelte 5 + TypeScript + Vite, MapLibre GL JS (imperativo, sin wrappers) y Observable Plot
 - `notebooks/`: exploración
-- `app/`: monitor interactivo
 - `docs/`: documentación y memoria
-- `data/`: `raw/` y `processed/`
+- `data/`: `raw/` y `processed/<city>/`
+
+## Comandos
+
+- Backend: `uv run pytest`, `uv run ruff check`, `uv run uvicorn city_resources.api.main:app --reload` (desde `backend/`)
+- Frontend: `npm run dev`, `npm run check`, `npm run build` (desde `frontend/`). En desarrollo, `/api` se redirige a `:8000`.

@@ -49,7 +49,7 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
 
 ## D5 · Stack: Python
 - **Fecha:** 2026-11-19
-- **Estado:** aceptada
+- **Estado:** sustituida por D10
 - **Decisión:** Python 3.13 con geopandas, osmnx/networkx, PuLP u OR-Tools y Streamlit/Folium.
 
 ## D6 · Los datos no se versionan
@@ -79,3 +79,46 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
   - El enfoque puede cambiar cuando haya tutor; las decisiones de método se mantienen como `provisional`.
   - Hay que priorizar un prototipo demostrable (centros de salud) frente a cerrar todos los bloques.
   - Pendiente: revisar la normativa de TFG de la facultad sobre el trabajo previo a la asignación.
+
+## D10 · Stack y arquitectura: pipeline + API ligera + SPA
+- **Fecha:** 2026-11-19
+- **Estado:** aceptada
+- **Decisión:**
+  - **Backend** (`backend/`): Python 3.13, gestionado con `uv`. geopandas, osmnx/networkx y PuLP/OR-Tools para el pipeline y los modelos; **FastAPI** para la API.
+  - **Frontend** (`frontend/`): **Svelte 5 + TypeScript + Vite** (SPA, sin SvelteKit), con **MapLibre GL JS** para el mapa (usado directamente, sin wrappers) y **Observable Plot** para los gráficos. Los tipos de la API se generan a partir del esquema OpenAPI de FastAPI.
+  - **Separación de cálculo:** todo lo que no depende de la interacción (accesibilidad, desigualdad, LISA) se **precalcula** en el pipeline. La API solo calcula lo interactivo: simulación de escenarios y optimización.
+  - **Toda la matemática vive en Python, una sola vez.** No se reimplementan modelos en JS.
+- **Motivo:** el autor es desarrollador web y prefiere herramientas ligeras. Streamlit resulta demasiado rígido para la aplicación final (sigue sirviendo para exploración en `notebooks/`). Svelte es lo más cercano a vanilla JS, pero resuelve la sincronización de estado entre mapa, panel y gráficos. TypeScript detecta en compilación los desajustes con los datos del backend y no tiene coste en tiempo de ejecución.
+- **Alternativas descartadas:** Streamlit (rígido), Django (aporta administración, usuarios y ORM, que no hacen falta), vanilla JS (viable, pero obliga a escribir un store y eventos a mano), SvelteKit (rutas y SSR innecesarios), JS con JSDoc (más incómodo que TS con tipos generados).
+
+## D11 · Almacenamiento: GeoParquet + DuckDB, sin servidor de base de datos
+- **Fecha:** 2026-11-19
+- **Estado:** aceptada
+- **Decisión:** los datos procesados se guardan como **GeoParquet** en `data/processed/<city>/`. Las consultas se hacen con **DuckDB** (embebido, extensión `spatial`). La red viaria se guarda como caché de osmnx (GraphML).
+- **Motivo:** el volumen es pequeño (MB), los datos son casi siempre de solo lectura y los escenarios son efímeros. No hace falta un servidor, y GeoParquet se exporta fácilmente a GeoJSON para una versión estática del frontend.
+- **Alternativas descartadas:** PostgreSQL + PostGIS (servidor, Docker y migraciones sin beneficio con el volumen actual; queda como salida prevista, ver D12), SQLite/SpatiaLite (peor para análisis).
+
+## D12 · Escalabilidad: preparar los puntos de cambio, no la infraestructura
+- **Fecha:** 2026-11-19
+- **Estado:** aceptada
+- **Decisión:** los modelos matemáticos son una **librería pura** (reciben matrices y tablas, devuelven resultados) y no saben nada de almacenamiento, API ni ciudad concreta. A su alrededor van capas intercambiables: adaptadores de datos por ciudad y fuente, almacenamiento y API. No se monta infraestructura «por si acaso».
+- **Plan si crece:**
+
+| Si pasa… | Cambiamos… |
+|---|---|
+| Más recursos | Nada: mismo pipeline y misma red |
+| Más ciudades | Un adaptador por fuente y ciudad que normaliza a un formato común (el coste está en la heterogeneidad de los datos, no en el cálculo) |
+| Más resolución (secciones censales, rejillas) | Calcular la matriz de distancias por lotes o en paralelo; sigue siendo un proceso por lotes |
+| Optimización demasiado lenta | Algoritmos (heurísticas, reducir candidatos) y ejecutarla como tarea en segundo plano |
+| Más usuarios | Datos estáticos en una CDN; más workers o instancias para la API; caché de escenarios; cola de tareas |
+| Cuentas, escenarios guardados, escrituras concurrentes | Migrar a PostgreSQL + PostGIS |
+| Hace falta un panel de administración o usuarios | Reconsiderar Django |
+
+- **Motivo:** el TFG se evalúa por los modelos, así que conviene aislarlos. Este plan sirve además para el apartado de trabajo futuro de la memoria.
+
+## D13 · Idioma: desarrollo en inglés, documentación en español
+- **Fecha:** 2026-11-19
+- **Estado:** aceptada
+- **Decisión:** todo lo relativo al desarrollo va **siempre en inglés**: código, identificadores, comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama. La documentación (`docs/`, README, CLAUDE.md), la memoria y los textos visibles de la interfaz van en español.
+- **Motivo:** convención estándar del desarrollo de software. Facilita reutilizar el código, que lo lean otras personas y usarlo como portfolio.
+- **Consecuencia:** el paquete pasa a llamarse `city_resources` (antes `recursos_ciudad`) y sus subpaquetes se renombran (`modelos` → `models`, `datos` → `sources`, `almacen` → `storage`, `ciudades` → `cities`).

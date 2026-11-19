@@ -1,0 +1,6 @@
+# Madrid configuration. Sources are added as they get verified in docs/datos.md.
+name = "Madrid"
+slug = "madrid"
+# Projected CRS for measuring distances in metres (ETRS89 / UTM zone 30N)
+metric_crs = "EPSG:25830"
+spatial_unit = "neighbourhood"
