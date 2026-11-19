@@ -115,6 +115,21 @@ Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gin
 
 ---
 
+## Hallazgos del prototipo (centros de salud, Madrid, 2026-11-19)
+
+Resultados preliminares con los parámetros de D14. Sirven para orientar el trabajo, no como conclusiones.
+
+- **Red frente a línea recta.** La distancia por la red peatonal es, en mediana, 1,26 veces la distancia en línea recta (percentil 5: 1,13; percentil 95: 1,66). Es coherente con la bibliografía y justifica D3.
+- **Desigualdad.** Gini ponderado de 0,344 (gaussiano, 1500 m). Baja a 0,289 con 2000 m y sube a 0,50 con 1000 m: el resultado es **muy sensible al umbral**, y eso hay que discutirlo.
+- **Población sin acceso.** El 14,3 % de la población (≈ 500 000 personas) vive en barrios sin ningún centro a 1500 m a pie del centroide.
+- **H1 · El centroide del barrio como punto de demanda falla en barrios grandes.**
+  - **Barrios afectados:** Casa de Campo (13 530 hab.), El Goloso, Ciudad Universitaria, El Pardo…
+  - **El problema:** el centroide cae en zonas casi vacías (parques, campus, monte), lejos de donde vive la gente. Esos barrios aparecen sin acceso aunque parte de su población tenga un centro cerca.
+  - **El efecto inverso:** la propiedad de conservación (sección 1.3) no se cumple del todo. Con 1500 m solo se reparten 118 de los 130 centros, porque 12 no tienen ningún centroide a su alcance y su oferta «se pierde».
+  - **Solución prevista:** usar **secciones censales** (unas 2 400 en Madrid) o centroides ponderados por población. Esto resuelve la pregunta abierta 4 y sube su prioridad.
+
+---
+
 ## Preguntas abiertas
 
 1. **Asignación administrativa frente a libre elección.** En Madrid, cada residente tiene asignado un centro de salud según su *zona básica de salud*. El 2SFCA supone que la población puede ir a cualquier centro dentro del umbral. Hay que decidir si se modela el acceso «potencial» (2SFCA), el «real» (por asignación) o los dos y se comparan; compararlos podría ser una aportación interesante.

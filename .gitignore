@@ -25,3 +25,6 @@ Thumbs.db
 # Frontend
 node_modules/
 frontend/dist/
+
+# Generated data served by the frontend
+frontend/public/data/

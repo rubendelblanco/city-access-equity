@@ -122,3 +122,16 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
 - **Decisión:** todo lo relativo al desarrollo va **siempre en inglés**: código, identificadores, comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama. La documentación (`docs/`, README, CLAUDE.md), la memoria y los textos visibles de la interfaz van en español.
 - **Motivo:** convención estándar del desarrollo de software. Facilita reutilizar el código, que lo lean otras personas y usarlo como portfolio.
 - **Consecuencia:** el paquete pasa a llamarse `city_resources` (antes `recursos_ciudad`) y sus subpaquetes se renombran (`modelos` → `models`, `datos` → `sources`, `almacen` → `storage`, `ciudades` → `cities`).
+
+## D14 · Parámetros del prototipo de centros de salud
+- **Fecha:** 2026-11-19
+- **Estado:** provisional
+- **Decisión:**
+  - **Fuente de los centros:** dataset municipal «Sedes. Centros de atención médica» (130 centros de salud), a falta de una fuente del SERMAS. Ver `datos.md`.
+  - **Capacidad:** $S_j = 1$ para todos los centros, porque no hay datos de capacidad.
+  - **Punto de demanda:** el centroide de cada barrio, o un punto interior cuando el centroide cae fuera del polígono.
+  - **Distancia:** a pie por la red de OpenStreetMap (grafo no dirigido), más la distancia en línea recta desde cada punto a su nodo más cercano. La red cubre el municipio más un margen de 2 km.
+  - **Umbrales y decaimiento:** se calculan $d_0 \in \{1000, 1500, 2000\}$ m con decaimiento binario y gaussiano. Por defecto se muestra gaussiano con 1500 m (unos 20 minutos andando). El análisis de sensibilidad lo hace la propia interfaz.
+  - **Unidades:** centros por cada 10 000 habitantes.
+- **Motivo:** cerrar un prototipo completo de principio a fin con los datos disponibles. Cada punto está ligado a una pregunta abierta de `metodologia.md`.
+- **Alternativas pendientes:** secciones censales como puntos de demanda (ver el hallazgo H1 en `metodologia.md`), capacidad real de los centros, centros de municipios limítrofes.

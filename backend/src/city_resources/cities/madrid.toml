@@ -1,6 +1,22 @@
-# Madrid configuration. Sources are added as they get verified in docs/datos.md.
+# Madrid configuration. Every source must be documented in docs/datos.md.
 name = "Madrid"
 slug = "madrid"
+adapter = "madrid"
 # Projected CRS for measuring distances in metres (ETRS89 / UTM zone 30N)
 metric_crs = "EPSG:25830"
 spatial_unit = "neighbourhood"
+
+[sources.neighbourhoods]
+# Ayuntamiento de Madrid, "Barrios municipales de Madrid" (datos.madrid.es 300496)
+url = "https://geoportal.madrid.es/fsdescargas/IDEAM_WBGEOPORTAL/LIMITES_ADMINISTRATIVOS/Barrios/Barrios.zip"
+file = "neighbourhoods.zip"
+
+[sources.population]
+# Ayuntamiento de Madrid, "Población por distrito y barrio a 1 de enero" (datos.madrid.es 300557)
+url = "https://datos.madrid.es/dataset/300557-0-poblacion-distrito-barrio/resource/300557-0-poblacion-distrito-barrio-csv/download/300557-0-poblacion-distrito-barrio-csv.csv"
+file = "population.csv"
+
+[sources.health_centres]
+# Ayuntamiento de Madrid, "Sedes. Centros de atención médica" (datos.madrid.es 212769)
+url = "https://datos.madrid.es/dataset/212769-0-atencion-medica/resource/212769-0-atencion-medica-csv/download/212769-0-atencion-medica.csv"
+file = "medical_centres.csv"
