@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Datos (no se versionan; se regeneran con scripts)
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Caché de osmnx
+cache/
+
+# Entorno / editor
+.env
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
