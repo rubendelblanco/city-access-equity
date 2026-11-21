@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay } from './lib/data'
+  import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay, type Unit } from './lib/data'
   import Legend from './lib/Legend.svelte'
   import MapView from './lib/MapView.svelte'
   import { quantileClasses } from './lib/scale'
@@ -11,11 +11,16 @@
     gaussian: 'Gaussiano (pesa la cercanía)',
     binary: 'Binario (dentro o fuera)',
   }
+  const UNIT_LABELS: Record<Unit, string> = {
+    zones: 'Barrio',
+    sections: 'Sección censal',
+  }
 
   let data: CityData | undefined = $state()
   let loadError = $state('')
   let decay: Decay = $state('gaussian')
   let threshold = $state(1500)
+  let unit: Unit = $state('zones')
 
   $effect(() => {
     loadCityData(CITY)
@@ -29,8 +34,9 @@
   })
 
   let indicator = $derived(indicatorKey(decay, threshold))
+  let shown = $derived(data ? (unit === 'zones' ? data.zones : data.sections) : undefined)
   let classes = $derived(
-    data ? quantileClasses(data.zones.features.map((f) => Number(f.properties[indicator as `access_${string}`]))) : undefined,
+    shown ? quantileClasses(shown.features.map((f) => Number(f.properties[indicator as `access_${string}`]))) : undefined,
   )
 
   const format = new Intl.NumberFormat('es-ES')
@@ -48,9 +54,17 @@
     {:else}
       {@const s = data.summary}
       <p class="intro">
-        Índice de accesibilidad 2SFCA por barrio: centros de salud disponibles por cada 10 000 habitantes,
-        teniendo en cuenta la distancia a pie y la población que compite por cada centro.
+        Índice de accesibilidad 2SFCA: centros de salud disponibles por cada 10 000 habitantes, teniendo en cuenta
+        la distancia a pie y la población que compite por cada centro. Se calcula por sección censal; el valor de
+        cada barrio es la media de sus secciones ponderada por población.
       </p>
+
+      <fieldset>
+        <legend>Unidad en el mapa</legend>
+        {#each Object.entries(UNIT_LABELS) as [key, label] (key)}
+          <label><input type="radio" bind:group={unit} value={key} /> {label}</label>
+        {/each}
+      </fieldset>
 
       <fieldset>
         <legend>Distancia máxima a pie</legend>
@@ -72,7 +86,9 @@
 
       <dl>
         <dt>Desigualdad (Gini ponderado)</dt>
-        <dd>{s.gini[indicator]?.toFixed(3)}</dd>
+        <dd>
+          {s.gini.sections[indicator]?.toFixed(3)} por sección · {s.gini.zones[indicator]?.toFixed(3)} por barrio
+        </dd>
         <dt>Población sin centro a su alcance</dt>
         <dd>
           {format.format(s.zero_access_population[indicator])}
@@ -80,13 +96,13 @@
         </dd>
         <dt>Datos</dt>
         <dd>
-          {s.zones} barrios · {s.facilities} centros · padrón a {s.population_date}
+          {format.format(s.sections)} secciones en {s.zones} barrios · {s.facilities} centros · padrón a {s.population_date}
         </dd>
       </dl>
 
       <p class="note">
-        Prototipo. Distancias desde el centroide de cada barrio por la red peatonal de OpenStreetMap. No incluye
-        centros de municipios limítrofes.
+        Prototipo. Distancias a pie desde el centroide de cada sección censal por la red peatonal de
+        OpenStreetMap. No incluye centros de municipios limítrofes.
       </p>
     {/if}
   </aside>
@@ -94,7 +110,7 @@
   <MapView
     center={[-3.7038, 40.4168]}
     zoom={10.5}
-    zones={data?.zones}
+    zones={shown}
     centres={data?.centres}
     {indicator}
     {classes}

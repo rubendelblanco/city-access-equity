@@ -2,17 +2,27 @@
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson'
 
 export type Decay = 'binary' | 'gaussian'
+/** Spatial unit shown on the map: neighbourhoods or census sections (D15). */
+export type Unit = 'zones' | 'sections'
 
-export interface ZoneProperties {
+interface UnitProperties {
   zone_id: string
   name: string
-  district_id: string
   district_name: string
   population: number
   population_date: string
+  // Sections: distance to the nearest centre. Zones: its population-weighted mean.
   nearest_centre_m: number | null
   // access_<decay>_<threshold>: facilities per 10,000 inhabitants
   [indicator: `access_${string}`]: number
+}
+
+export interface ZoneProperties extends UnitProperties {
+  district_id: string
+}
+
+export interface SectionProperties extends UnitProperties {
+  section_id: string
 }
 
 export interface CentreProperties {
@@ -27,21 +37,28 @@ export interface Summary {
   resource: string
   generated_at: string
   zones: number
+  sections: number
   facilities: number
   population: number
   population_date: string
   units: string
   default: string
   indicators: string[]
-  gini: Record<string, number>
+  gini: Record<Unit, Record<string, number>>
+  // Counted by census section
   zero_access_population: Record<string, number>
+  // sum_i P_i A_i: equals total_capacity when no supply is lost
+  supply_reached: Record<string, number>
+  total_capacity: number
 }
 
 export type Zones = FeatureCollection<Polygon | MultiPolygon, ZoneProperties>
+export type Sections = FeatureCollection<Polygon | MultiPolygon, SectionProperties>
 export type Centres = FeatureCollection<Point, CentreProperties>
 
 export interface CityData {
   zones: Zones
+  sections: Sections
   centres: Centres
   summary: Summary
 }
@@ -64,10 +81,11 @@ async function getJson<T>(url: string): Promise<T> {
 
 export async function loadCityData(city: string): Promise<CityData> {
   const base = `/data/${city}`
-  const [zones, centres, summary] = await Promise.all([
+  const [zones, sections, centres, summary] = await Promise.all([
     getJson<Zones>(`${base}/zones_health_centres.geojson`),
+    getJson<Sections>(`${base}/sections_health_centres.geojson`),
     getJson<Centres>(`${base}/health_centres.geojson`),
     getJson<Summary>(`${base}/summary_health_centres.json`),
   ])
-  return { zones, centres, summary }
+  return { zones, sections, centres, summary }
 }

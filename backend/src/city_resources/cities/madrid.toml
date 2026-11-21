@@ -11,10 +11,22 @@ spatial_unit = "neighbourhood"
 url = "https://geoportal.madrid.es/fsdescargas/IDEAM_WBGEOPORTAL/LIMITES_ADMINISTRATIVOS/Barrios/Barrios.zip"
 file = "neighbourhoods.zip"
 
-[sources.population]
-# Ayuntamiento de Madrid, "Población por distrito y barrio a 1 de enero" (datos.madrid.es 300557)
+[sources.neighbourhood_names]
+# Ayuntamiento de Madrid, "Población por distrito y barrio a 1 de enero" (datos.madrid.es 300557).
+# Only the names are used (D15); population comes from the census sections.
 url = "https://datos.madrid.es/dataset/300557-0-poblacion-distrito-barrio/resource/300557-0-poblacion-distrito-barrio-csv/download/300557-0-poblacion-distrito-barrio-csv.csv"
 file = "population.csv"
+
+[sources.sections]
+# Ayuntamiento de Madrid, "Seccionado censal" (datos.madrid.es 300724)
+url = "https://geoportal.madrid.es/fsdescargas/IDEAM_WBGEOPORTAL/LIMITES_ADMINISTRATIVOS/Seccionado/Secciones_Censales.zip"
+file = "sections.zip"
+
+[sources.section_population]
+# Ayuntamiento de Madrid, "Padrón municipal" by census section and age (datos.madrid.es 200076).
+# The published file name carries a date and changes monthly; any name after /download/ works.
+url = "https://datos.madrid.es/dataset/200076-0-padron/resource/200076-2-padron-csv/download/padron.csv"
+file = "section_population.csv"
 
 [sources.health_centres]
 # Ayuntamiento de Madrid, "Sedes. Centros de atención médica" (datos.madrid.es 212769)

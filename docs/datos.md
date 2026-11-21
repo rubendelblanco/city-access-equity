@@ -53,7 +53,37 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Granularidad / cobertura:** barrio (131); sin desglose por edad
 - **Script:** `sources/madrid.py` (`_load_population`)
 - **Problemas conocidos:** la fecha viene como texto («1 de enero de 2026») y el nombre del distrito lleva un espacio inicial.
-- **Notas:** el desglose por edad (para ponderar la demanda) está en otro dataset del padrón, pendiente de incorporar.
+- **Notas:** desde [D15](decisiones.md#d15) **solo se usan los nombres** de barrio y distrito. La población de cada barrio es la suma de sus secciones censales (ficha «Padrón por sección censal»), para que los dos niveles sean coherentes.
+
+### Secciones censales (límites)
+- **Estado:** en uso
+- **Qué contiene:** polígonos de las 2 462 secciones censales, con el código de sección (`COD_SECCIO`: distrito + sección, por ejemplo `17120`), de barrio (`COD_BAR`) y de distrito
+- **Proveedor:** Ayuntamiento de Madrid, Geoportal (datos.madrid.es: `300724-0-seccionado-censal-mapas`). Las genera de forma integrada con distritos y barrios.
+- **URL exacta del dataset:** https://geoportal.madrid.es/fsdescargas/IDEAM_WBGEOPORTAL/LIMITES_ADMINISTRATIVOS/Seccionado/Secciones_Censales.zip (no aparece en la ficha, que solo enlaza TopoJSON y KML, pero sigue el mismo patrón que el de barrios)
+- **Formato:** shapefile dentro de un ZIP
+- **Sistema de referencia (CRS):** EPSG:25830
+- **Licencia:** CC BY 4.0
+- **Fecha de descarga / versión:** ver el manifest (primera descarga: 2026-11-21; ficheros del 2026-09-18)
+- **Granularidad / cobertura:** sección censal; término municipal completo
+- **Script:** `sources/madrid.py` (`load_sections`)
+- **Comprobado:** cada sección cae entera dentro de un barrio (solapamiento con su barrio del 100 % en las 2 462).
+- **Problemas conocidos:** como en el de barrios, solo se usan códigos y geometría.
+
+### Padrón por sección censal
+- **Estado:** en uso
+- **Qué contiene:** población empadronada por distrito, barrio, sección censal y edad (año a año, «100 o +» al final), separada en españoles y extranjeros por sexo. Se actualiza cada mes.
+- **Proveedor:** Ayuntamiento de Madrid, «Padrón municipal» (datos.madrid.es: `200076-0-padron`)
+- **URL exacta del dataset:** https://datos.madrid.es/dataset/200076-0-padron/resource/200076-2-padron-csv/download/padron.csv
+- **Formato:** CSV separado por `;`, UTF-8 con BOM; una fila por sección, barrio y edad (unas 241 000 filas, 34 MB)
+- **Licencia:** CC BY 4.0
+- **Fecha de descarga / versión:** ver el manifest. Columna `FX_DATOS_INI` (en la primera descarga, 1 de octubre de 2026: 3 535 865 habitantes).
+- **Granularidad / cobertura:** sección censal y edad simple; término municipal completo
+- **Script:** `sources/madrid.py` (`_load_section_population`)
+- **Problemas conocidos:**
+  - La ficha enlaza un nombre de fichero con fecha (`200076_20261029_160704.csv`) que cambia con cada actualización. Cualquier nombre tras `/download/` sirve, así que se usa uno fijo (`padron.csv`).
+  - Los códigos de barrio no siguen el formato del shapefile: `COD_DIST_BARRIO` es distrito × 100 + barrio (`1902`), y en el shapefile, distrito × 10 + barrio (`192`). Por eso el barrio de cada sección se toma del shapefile.
+  - Una sección (`19036`) tiene 3 habitantes asignados a un barrio distinto del de su geometría. Se suman todos a la sección.
+- **Notas:** trae la edad, que servirá para ponderar la demanda (pregunta abierta 6).
 
 ### Centros de salud
 - **Estado:** en uso
@@ -86,11 +116,11 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Proveedor:** Ayuntamiento de Madrid (datos.madrid.es)
 - **URL exacta del dataset:** pendiente
 
-### Población por sección censal y renta
+### Renta por sección censal
 - **Estado:** candidata
-- **Proveedor:** INE (padrón por sección censal; Atlas de Distribución de Renta de los Hogares)
+- **Proveedor:** INE (Atlas de Distribución de Renta de los Hogares)
 - **URL exacta del dataset:** pendiente
-- **Notas:** necesario si se baja de barrio a sección censal y para el cruce con la renta
+- **Notas:** necesaria para el cruce con la renta (`metodologia.md`, sección 2.3). La población por sección ya se toma del padrón municipal.
 
 ### Red viaria peatonal
 - **Estado:** en uso

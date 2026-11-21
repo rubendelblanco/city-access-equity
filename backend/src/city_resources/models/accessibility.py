@@ -1,6 +1,6 @@
 """Two-step floating catchment area (2SFCA) accessibility.
 
-Implements section 1 of docs/metodologia.md. Pure functions on arrays:
+Implements section 1 (1.1-1.4) of docs/metodologia.md. Pure functions on arrays:
 no I/O, no geometry, no knowledge of the city.
 
 Notation (as in the methodology):
@@ -77,3 +77,31 @@ def two_step_fca(
     catchment_demand = p @ w  # (m,) sum_k P_k W(d_kj)
     ratio = np.divide(s, catchment_demand, out=np.zeros_like(s), where=catchment_demand > 0)
     return AccessibilityResult(accessibility=w @ ratio, supply_ratio=ratio)
+
+
+def aggregate_to_zones(
+    accessibility: ArrayLike, demand: ArrayLike, zone_of: ArrayLike
+) -> tuple[NDArray, NDArray[np.float64], NDArray[np.float64]]:
+    """Population-weighted mean accessibility of each zone (section 1.4).
+
+    A_b = sum_{i in I_b} P_i A_i / P_b, with P_b = sum_{i in I_b} P_i,
+    where I_b are the demand units (census sections) inside zone b.
+
+    Returns (zones, A_b, P_b), with zones sorted as by `np.unique`. A zone
+    with no population gets A_b = 0. Since sum_b P_b A_b = sum_i P_i A_i,
+    conservation (section 1.3) also holds at zone level.
+    """
+    a = np.asarray(accessibility, dtype=np.float64)
+    p = np.asarray(demand, dtype=np.float64)
+    zone_of = np.asarray(zone_of)
+    if not (a.shape == p.shape == zone_of.shape) or a.ndim != 1:
+        raise ValueError("accessibility, demand and zone_of must be 1-D of the same length")
+    if (p < 0).any():
+        raise ValueError("demand must be non-negative")
+    zones, index = np.unique(zone_of, return_inverse=True)
+    zone_demand = np.bincount(index, weights=p, minlength=len(zones))
+    weighted = np.bincount(index, weights=p * a, minlength=len(zones))
+    zone_access = np.divide(
+        weighted, zone_demand, out=np.zeros_like(weighted), where=zone_demand > 0
+    )
+    return zones, zone_access, zone_demand

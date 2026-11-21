@@ -14,7 +14,7 @@ import networkx as nx
 import numpy as np
 import osmnx as ox
 from numpy.typing import NDArray
-from scipy.sparse import coo_array
+from scipy.sparse import coo_array, csr_array
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 from shapely.geometry.base import BaseGeometry
@@ -69,24 +69,45 @@ def distance_matrix(
     node_ids = np.array(list(graph.nodes))
     index_of = {node: i for i, node in enumerate(node_ids)}
     coords = np.array([(graph.nodes[n]["x"], graph.nodes[n]["y"]) for n in node_ids])
-
-    # Walking is undirected: an edge can be walked both ways.
-    rows, cols, lengths = [], [], []
-    for u, v, data in graph.edges(data=True):
-        rows.append(index_of[u])
-        cols.append(index_of[v])
-        lengths.append(data["length"])
-    n = len(node_ids)
-    adjacency = coo_array((lengths, (rows, cols)), shape=(n, n)).tocsr()
+    adjacency = _walking_adjacency(graph, index_of)
 
     tree = cKDTree(coords)
     o_snap, o_idx = tree.query(np.column_stack([origins.x, origins.y]))
     d_snap, d_idx = tree.query(np.column_stack([destinations.x, destinations.y]))
 
-    result = np.empty((len(origins), len(destinations)))
-    for start in range(0, len(origins), batch_size):
+    # Walking is undirected, so the matrix is the same whichever side Dijkstra
+    # starts from. Starting from the smaller side means fewer searches
+    # (e.g. 130 centres instead of 2,462 census sections).
+    transpose = len(destinations) < len(origins)
+    sources, targets = (d_idx, o_idx) if transpose else (o_idx, d_idx)
+
+    result = np.empty((len(sources), len(targets)))
+    for start in range(0, len(sources), batch_size):
         batch = slice(start, start + batch_size)
-        # (batch, n) distances from each origin node to every node
-        dist = dijkstra(adjacency, directed=False, indices=o_idx[batch])
-        result[batch] = dist[:, d_idx]
+        # (batch, n) distances from each source node to every node
+        dist = dijkstra(adjacency, directed=False, indices=sources[batch])
+        result[batch] = dist[:, targets]
+    if transpose:
+        result = result.T
     return result + o_snap[:, None] + d_snap[None, :]
+
+
+def _walking_adjacency(graph: nx.MultiDiGraph, index_of: dict) -> csr_array:
+    """Sparse adjacency matrix with the shortest edge between each pair of nodes.
+
+    Parallel edges (two streets joining the same nodes) must be reduced with
+    the minimum: building a sparse matrix from repeated (row, col) entries
+    would add their lengths instead.
+    """
+    shortest: dict[tuple[int, int], float] = {}
+    for u, v, data in graph.edges(data=True):
+        # Walking is undirected: store each edge once, in a canonical order.
+        i, j = sorted((index_of[u], index_of[v]))
+        length = data["length"]
+        if length < shortest.get((i, j), np.inf):
+            shortest[(i, j)] = length
+    n = len(index_of)
+    if not shortest:
+        return csr_array((n, n))
+    (rows, cols), lengths = zip(*shortest.keys()), list(shortest.values())
+    return coo_array((lengths, (rows, cols)), shape=(n, n)).tocsr()

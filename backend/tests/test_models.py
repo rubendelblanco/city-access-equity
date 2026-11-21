@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from city_resources.models.accessibility import (
+    aggregate_to_zones,
     binary_decay,
     gaussian_decay,
     two_step_fca,
@@ -73,3 +74,33 @@ def test_gini_weights_match_repeated_observations() -> None:
     weighted = weighted_gini([1, 4], [2, 1])
     repeated = weighted_gini([1, 1, 4], [1, 1, 1])
     assert weighted == pytest.approx(repeated)
+
+
+def test_aggregate_to_zones_hand_example() -> None:
+    # Section 1.4: zone "a" has two sections, zone "b" one.
+    zones, access, population = aggregate_to_zones(
+        accessibility=[0.0, 0.03, 0.01], demand=[100, 300, 50], zone_of=["a", "a", "b"]
+    )
+    assert list(zones) == ["a", "b"]
+    # A_a = (100 * 0 + 300 * 0.03) / 400
+    np.testing.assert_allclose(access, [0.0225, 0.01])
+    np.testing.assert_allclose(population, [400, 50])
+
+
+def test_aggregation_preserves_conservation() -> None:
+    # sum_b P_b A_b = sum_i P_i A_i = sum_j S_j
+    n, m = 60, 8
+    demand = RNG.integers(100, 3000, n)
+    supply = RNG.uniform(0.5, 3, m)
+    d = RNG.uniform(0, 3000, (n, m))
+    d[0, :] = 10
+    sections = two_step_fca(demand, supply, d, d0=1500, decay=gaussian_decay)
+    _, access, population = aggregate_to_zones(
+        sections.accessibility, demand, RNG.integers(0, 7, n)
+    )
+    assert np.dot(population, access) == pytest.approx(supply.sum())
+
+
+def test_zone_without_population_gets_zero() -> None:
+    _, access, _ = aggregate_to_zones([0.5, 0.2], [0, 10], ["empty", "full"])
+    np.testing.assert_allclose(access, [0.0, 0.2])

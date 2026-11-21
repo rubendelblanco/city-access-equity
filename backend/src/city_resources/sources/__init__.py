@@ -3,12 +3,17 @@ to a common format. Every source must be documented in docs/datos.md.
 
 Common schema (all geometries in the city's metric CRS):
 
-- zones: zone_id, name, district_id, district_name, population,
-  population_date, geometry (polygons)
+- zones (reporting units, e.g. neighbourhoods): zone_id, name, district_id,
+  district_name, geometry (polygons)
+- sections (demand units, e.g. census sections; each inside one zone):
+  section_id, zone_id, population, population_date, geometry (polygons)
 - facilities: facility_id, name, kind, capacity, geometry (points)
 
-Each city adapter is a module exposing `fetch`, `load_zones` and one
-`load_<resource>` function per resource type.
+A city without finer demand units can return its zones as sections, with
+section_id equal to zone_id.
+
+Each city adapter is a module exposing `fetch`, `load_zones`, `load_sections`
+and one `load_<resource>` function per resource type.
 """
 
 from importlib import import_module

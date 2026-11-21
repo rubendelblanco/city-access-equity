@@ -3,7 +3,8 @@
     uv run python -m city_resources.pipeline madrid
 
 Steps: download raw data -> normalize -> walking network -> distance matrix
--> 2SFCA accessibility and Gini -> GeoParquet (data/processed/<city>/) and
+(census sections x facilities) -> 2SFCA by section -> aggregation by zone
+-> Gini -> GeoParquet (data/processed/<city>/) and
 GeoJSON for the frontend (frontend/public/data/<city>/).
 
 Every step reuses cached results, so re-running is cheap. Delete the
@@ -22,7 +23,7 @@ import pandas as pd
 
 from city_resources import network, paths
 from city_resources.cities import load_city
-from city_resources.models.accessibility import DECAYS, two_step_fca
+from city_resources.models.accessibility import DECAYS, aggregate_to_zones, two_step_fca
 from city_resources.models.inequality import weighted_gini
 from city_resources.sources import get_adapter
 
@@ -54,32 +55,63 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     adapter.fetch(city, raw, force=refresh)
 
     zones = adapter.load_zones(city, raw)
+    sections = adapter.load_sections(city, raw)
+    _check_sections(zones, sections)
     centres = adapter.load_health_centres(city, raw)
     zones.to_parquet(processed / "zones.parquet")
+    sections.to_parquet(processed / "sections.parquet")
     centres.to_parquet(processed / "health_centres.parquet")
-    log.info("%d zones, %d health centres", len(zones), len(centres))
+    log.info(
+        "%d zones, %d census sections, %d health centres",
+        len(zones),
+        len(sections),
+        len(centres),
+    )
 
-    distances = _distances(city, zones, centres, raw, processed, refresh=refresh)
-    result = _accessibility(zones, centres, distances)
-    result.to_parquet(processed / "accessibility_health_centres.parquet")
+    distances = _distances(city, zones, sections, centres, raw, processed, refresh=refresh)
+    by_section = _section_accessibility(sections, centres, distances)
+    by_zone = _zone_accessibility(zones, by_section)
+    by_section.to_parquet(processed / "accessibility_health_centres_sections.parquet")
+    by_zone.to_parquet(processed / "accessibility_health_centres.parquet")
 
-    summary = _summary(city.name, result, len(centres))
-    _export_web(result, centres, summary, web)
-    log.info("Done. Gini (%s): %.3f", summary["default"], summary["gini"][summary["default"]])
+    summary = _summary(city.name, by_zone, by_section, centres)
+    _export_web(by_zone, by_section, centres, summary, web)
+    default = summary["default"]
+    log.info(
+        "Done. Gini (%s): %.3f by section, %.3f by zone",
+        default,
+        summary["gini"]["sections"][default],
+        summary["gini"]["zones"][default],
+    )
 
 
-def _origins(zones: gpd.GeoDataFrame) -> gpd.GeoSeries:
-    """One representative point per zone: the centroid, or a point inside the
-    polygon when the centroid falls outside it (open question 4)."""
-    centroids = zones.geometry.centroid
-    inside = centroids.within(zones.geometry)
-    return centroids.where(inside, zones.geometry.representative_point())
+def _check_sections(zones: gpd.GeoDataFrame, sections: gpd.GeoDataFrame) -> None:
+    unknown = set(sections["zone_id"]) - set(zones["zone_id"])
+    if unknown:
+        raise ValueError(f"Census sections in unknown zones: {sorted(unknown)}")
+    empty = set(zones["zone_id"]) - set(sections["zone_id"])
+    if empty:
+        raise ValueError(f"Zones without census sections: {sorted(empty)}")
 
 
-def _distances(city, zones, centres, raw, processed, *, refresh: bool) -> pd.DataFrame:
-    path = processed / "distances_health_centres.parquet"
+def _origins(units: gpd.GeoDataFrame) -> gpd.GeoSeries:
+    """One representative point per demand unit: its centroid, or a point
+    inside the polygon when the centroid falls outside it (section 1.4)."""
+    centroids = units.geometry.centroid
+    inside = centroids.within(units.geometry)
+    return centroids.where(inside, units.geometry.representative_point())
+
+
+def _distances(city, zones, sections, centres, raw, processed, *, refresh: bool) -> pd.DataFrame:
+    """Walking distance (m) from every census section to every centre, cached."""
+    path = processed / "distances_health_centres_sections.parquet"
     if path.exists() and not refresh:
-        return pd.read_parquet(path)
+        distances = pd.read_parquet(path)
+        same_units = set(distances.index) == set(sections["section_id"])
+        same_centres = set(distances.columns) == set(centres["facility_id"])
+        if same_units and same_centres:
+            return distances
+        log.info("Cached distances do not match the current data; recomputing")
 
     area = zones.union_all().buffer(NETWORK_BUFFER_M)
     log.info("Loading walking network (first run downloads it from OpenStreetMap)…")
@@ -93,16 +125,17 @@ def _distances(city, zones, centres, raw, processed, *, refresh: bool) -> pd.Dat
     )
 
     t0 = time.perf_counter()
-    matrix = network.distance_matrix(graph, _origins(zones), centres.geometry)
+    matrix = network.distance_matrix(graph, _origins(sections), centres.geometry)
     log.info("Distance matrix %s computed in %.0f s", matrix.shape, time.perf_counter() - t0)
-    distances = pd.DataFrame(matrix, index=zones["zone_id"], columns=centres["facility_id"])
+    distances = pd.DataFrame(matrix, index=sections["section_id"], columns=centres["facility_id"])
     distances.to_parquet(path)
     return distances
 
 
-def _accessibility(zones, centres, distances: pd.DataFrame) -> gpd.GeoDataFrame:
-    d = distances.loc[zones["zone_id"], centres["facility_id"]].to_numpy()
-    result = zones.copy()
+def _section_accessibility(sections, centres, distances: pd.DataFrame) -> gpd.GeoDataFrame:
+    """2SFCA with census sections as demand units (sections 1.1-1.2)."""
+    d = distances.loc[sections["section_id"], centres["facility_id"]].to_numpy()
+    result = sections.copy()
     result["nearest_centre_m"] = d.min(axis=1)
     for decay_name, decay in DECAYS.items():
         for d0 in THRESHOLDS_M:
@@ -111,36 +144,73 @@ def _accessibility(zones, centres, distances: pd.DataFrame) -> gpd.GeoDataFrame:
     return result
 
 
+def _zone_accessibility(zones, by_section: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Population-weighted mean of the sections of each zone (section 1.4)."""
+    result = zones.set_index("zone_id")
+    for column in ["nearest_centre_m", *_indicators(by_section)]:
+        ids, values, population = aggregate_to_zones(
+            by_section[column], by_section["population"], by_section["zone_id"]
+        )
+        result.loc[ids, column] = values
+    result.loc[ids, "population"] = population.astype(int)
+    result["population"] = result["population"].astype(int)
+    result["population_date"] = by_section["population_date"].iloc[0]
+    columns = ["name", "district_id", "district_name", "population", "population_date"]
+    others = [c for c in result.columns if c not in columns and c != "geometry"]
+    return result[[*columns, *others, "geometry"]].reset_index()
+
+
+def _indicators(df: pd.DataFrame) -> list[str]:
+    return [c for c in df.columns if c.startswith("access_")]
+
+
 def _column(decay: str, d0: int) -> str:
     return f"access_{decay}_{d0}"
 
 
-def _summary(city_name: str, result: gpd.GeoDataFrame, n_centres: int) -> dict:
-    columns = [c for c in result.columns if c.startswith("access_")]
+def _summary(city_name: str, by_zone, by_section, centres) -> dict:
+    columns = _indicators(by_section)
+    population = by_section["population"]
     return {
         "city": city_name,
         "resource": "health_centres",
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "zones": len(result),
-        "facilities": n_centres,
-        "population": int(result["population"].sum()),
-        "population_date": str(result["population_date"].iloc[0]),
+        "zones": len(by_zone),
+        "sections": len(by_section),
+        "facilities": len(centres),
+        "population": int(population.sum()),
+        "population_date": str(by_section["population_date"].iloc[0]),
         "units": f"facilities per {PER_POPULATION:,} inhabitants",
         "default": _column(DEFAULT_DECAY, DEFAULT_THRESHOLD_M),
         "indicators": columns,
-        "gini": {c: round(weighted_gini(result[c], result["population"]), 4) for c in columns},
-        "zero_access_population": {
-            c: int(result.loc[result[c] == 0, "population"].sum()) for c in columns
+        "gini": {
+            level: {c: round(weighted_gini(df[c], df["population"]), 4) for c in columns}
+            for level, df in (("sections", by_section), ("zones", by_zone))
         },
+        # Counted by census section (section 1.4).
+        "zero_access_population": {c: int(population[by_section[c] == 0].sum()) for c in columns},
+        # sum_i P_i A_i: equals the total capacity when no supply is lost (section 1.3).
+        "supply_reached": {
+            c: round(float((population * by_section[c]).sum() / PER_POPULATION), 2) for c in columns
+        },
+        "total_capacity": float(centres["capacity"].sum()),
     }
 
 
-def _export_web(result, centres, summary: dict, web) -> None:
-    zones_web = result.to_crs("EPSG:4326")
-    zones_web["nearest_centre_m"] = zones_web["nearest_centre_m"].replace(np.inf, None)
+def _to_web(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    out = gdf.to_crs("EPSG:4326")
+    out["nearest_centre_m"] = out["nearest_centre_m"].replace(np.inf, None)
     # Round to keep files small: ~1 m precision is plenty for display.
-    zones_web.geometry = zones_web.geometry.set_precision(1e-5)
-    zones_web.to_file(web / "zones_health_centres.geojson", driver="GeoJSON")
+    out.geometry = out.geometry.set_precision(1e-5)
+    return out
+
+
+def _export_web(by_zone, by_section, centres, summary: dict, web) -> None:
+    _to_web(by_zone).to_file(web / "zones_health_centres.geojson", driver="GeoJSON")
+    # Sections carry the names of their zone so the map popup can show them.
+    names = by_zone[["zone_id", "name", "district_name"]]
+    sections = by_section.merge(names, on="zone_id", how="left")
+    _to_web(sections).to_file(web / "sections_health_centres.geojson", driver="GeoJSON")
     centres.to_crs("EPSG:4326").to_file(web / "health_centres.geojson", driver="GeoJSON")
     (web / "summary_health_centres.json").write_text(json.dumps(summary, indent=2), "utf-8")
 

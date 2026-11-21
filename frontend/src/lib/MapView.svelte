@@ -7,13 +7,14 @@
     type GeoJSONSource,
   } from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import type { Centres, ZoneProperties, Zones } from './data'
+  import type { Centres, SectionProperties, Sections, ZoneProperties, Zones } from './data'
   import { fillColourExpression, type Classes } from './scale'
 
   interface Props {
     center: [number, number]
     zoom: number
-    zones?: Zones
+    // Polygons to colour: neighbourhoods or census sections
+    zones?: Zones | Sections
     centres?: Centres
     indicator?: string
     classes?: Classes
@@ -71,7 +72,7 @@
         id: 'zones-outline',
         type: 'line',
         source: 'zones',
-        paint: { 'line-color': '#ffffff', 'line-width': 0.8 },
+        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.3, 14, 1] },
       },
       firstSymbol,
     )
@@ -88,16 +89,20 @@
     })
 
     m.on('click', 'zones-fill', (e) => {
-      const p = e.features?.[0]?.properties as ZoneProperties | undefined
+      const p = e.features?.[0]?.properties as (ZoneProperties | SectionProperties) | undefined
       if (!p || !indicator) return
-      const nearest = p.nearest_centre_m == null ? '—' : `${formatInteger.format(p.nearest_centre_m)} m`
+      const isSection = 'section_id' in p
+      const distance = p.nearest_centre_m == null ? '—' : `${formatInteger.format(p.nearest_centre_m)} m a pie`
+      const title = isSection
+        ? `<strong>Sección ${p.section_id}</strong><br><small>${p.name} (${p.district_name})</small>`
+        : `<strong>${p.name}</strong> <small>(${p.district_name})</small>`
       new Popup()
         .setLngLat(e.lngLat)
         .setHTML(
-          `<strong>${p.name}</strong> <small>(${p.district_name})</small><br>` +
+          `${title}<br>` +
             `Población: ${formatInteger.format(p.population)}<br>` +
             `Accesibilidad: ${formatNumber.format(Number(p[indicator as `access_${string}`]))} centros / 10 000 hab.<br>` +
-            `Centro más cercano: ${nearest} a pie`,
+            (isSection ? `Centro más cercano: ${distance}` : `Distancia media al centro más cercano: ${distance}`),
         )
         .addTo(m)
     })

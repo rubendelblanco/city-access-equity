@@ -161,9 +161,21 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Decisión:**
   - **Fuente de los centros:** dataset municipal «Sedes. Centros de atención médica» (130 centros de salud), a falta de una fuente del SERMAS. Ver `datos.md`.
   - **Capacidad:** $S_j = 1$ para todos los centros, porque no hay datos de capacidad.
-  - **Punto de demanda:** el centroide de cada barrio, o un punto interior cuando el centroide cae fuera del polígono.
+  - **Punto de demanda:** el centroide de cada barrio, o un punto interior cuando el centroide cae fuera del polígono. *Sustituido por [D15](#d15): centroides de secciones censales.*
   - **Distancia:** a pie por la red de OpenStreetMap (grafo no dirigido), más la distancia en línea recta desde cada punto a su nodo más cercano. La red cubre el municipio más un margen de 2 km.
   - **Umbrales y decaimiento:** se calculan $d_0 \in \{1000, 1500, 2000\}$ m con decaimiento binario y gaussiano. Por defecto se muestra gaussiano con 1500 m (unos 20 minutos andando). El análisis de sensibilidad lo hace la propia interfaz.
   - **Unidades:** centros por cada 10 000 habitantes.
 - **Motivo:** cerrar un prototipo completo de principio a fin con los datos disponibles. Cada punto está ligado a una pregunta abierta de `metodologia.md`.
 - **Alternativas pendientes:** secciones censales como puntos de demanda (ver el hallazgo H1 en `metodologia.md`), capacidad real de los centros, centros de municipios limítrofes.
+
+<a id="d15"></a>
+
+## D15 · Demanda en secciones censales, resultados agregados por barrio
+- **Fecha:** 2026-11-21
+- **Estado:** provisional
+- **Decisión:** los puntos de demanda del 2SFCA son los centroides de las **secciones censales** (2 462 en Madrid), con la población del padrón por sección. La accesibilidad de cada barrio es la media de sus secciones ponderada por población (`metodologia.md`, sección 1.4). La población de un barrio es la suma de la de sus secciones. Se publican los dos niveles.
+- **Motivo:** el centroide del barrio cae en zonas vacías en los barrios grandes (hallazgo H1). La sección censal es la unidad más fina con población oficial, encaja exactamente dentro de los barrios y la publica el propio Ayuntamiento. Con la media ponderada se conserva la oferta total por barrios.
+- **Alternativas descartadas:**
+  - Centroide del barrio ponderado por población: sigue siendo un único punto, que en barrios con varios núcleos de población puede caer entre ellos.
+  - Rejilla regular con población estimada (*dasimetría*): más fina, pero la población de cada celda no es un dato oficial, sino una estimación que habría que justificar.
+- **Consecuencia:** resuelve la pregunta abierta 4 y sustituye el punto de demanda de [D14](#d14).

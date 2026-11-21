@@ -35,3 +35,22 @@ def test_unreachable_pairs_are_infinite() -> None:
         _line_graph(), gpd.GeoSeries([Point(0, 0)]), gpd.GeoSeries([Point(1000, 1000)])
     )
     assert np.isinf(d[0, 0])
+
+
+def test_parallel_edges_use_the_shortest_one() -> None:
+    # Two streets join nodes 0 and 1; their lengths must not be added up.
+    g = _line_graph()
+    g.add_edge(0, 1, length=300.0)
+    g.add_edge(1, 0, length=150.0)
+    d = distance_matrix(g, gpd.GeoSeries([Point(0, 0)]), gpd.GeoSeries([Point(100, 0)]))
+    assert d[0, 0] == pytest.approx(100)
+
+
+def test_result_does_not_depend_on_which_side_is_larger() -> None:
+    # More origins than destinations makes Dijkstra start from the destinations.
+    origins = gpd.GeoSeries([Point(0, 10), Point(200, 0), Point(100, 3)])
+    destinations = gpd.GeoSeries([Point(200, 5)])
+    d = distance_matrix(_line_graph(), origins, destinations)
+    d_reversed = distance_matrix(_line_graph(), destinations, origins)
+    np.testing.assert_allclose(d, [[10 + 200 + 5], [5], [3 + 100 + 5]])
+    np.testing.assert_allclose(d, d_reversed.T)
