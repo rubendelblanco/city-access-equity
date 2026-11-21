@@ -24,8 +24,10 @@ import pandas as pd
 from city_resources import network, paths
 from city_resources.cities import load_city
 from city_resources.models.accessibility import DECAYS, aggregate_to_zones, two_step_fca
+from city_resources.models.autocorrelation import local_moran, moran, row_standardize
 from city_resources.models.inequality import weighted_gini
 from city_resources.sources import get_adapter
+from city_resources.spatial_weights import queen_contiguity
 
 log = logging.getLogger("pipeline")
 
@@ -38,6 +40,8 @@ DEFAULT_THRESHOLD_M = 1500
 DEFAULT_DECAY = "gaussian"
 # Accessibility is reported as facilities per 10,000 inhabitants.
 PER_POPULATION = 10_000
+# Fixed seed so the permutation p-values are reproducible (D16).
+AUTOCORRELATION_SEED = 2026
 
 
 def run(city_slug: str, *, refresh: bool = False) -> None:
@@ -71,17 +75,23 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     distances = _distances(city, zones, sections, centres, raw, processed, refresh=refresh)
     by_section = _section_accessibility(sections, centres, distances)
     by_zone = _zone_accessibility(zones, by_section)
+    moran_by_level = {
+        "sections": _autocorrelation(by_section),
+        "zones": _autocorrelation(by_zone),
+    }
     by_section.to_parquet(processed / "accessibility_health_centres_sections.parquet")
     by_zone.to_parquet(processed / "accessibility_health_centres.parquet")
 
-    summary = _summary(city.name, by_zone, by_section, centres)
+    summary = _summary(city.name, by_zone, by_section, centres, moran_by_level)
     _export_web(by_zone, by_section, centres, summary, web)
     default = summary["default"]
     log.info(
-        "Done. Gini (%s): %.3f by section, %.3f by zone",
+        "Done. %s: Gini %.3f by section, %.3f by zone; Moran's I %.3f by section, %.3f by zone",
         default,
         summary["gini"]["sections"][default],
         summary["gini"]["zones"][default],
+        summary["moran"]["sections"][default]["i"],
+        summary["moran"]["zones"][default]["i"],
     )
 
 
@@ -160,6 +170,23 @@ def _zone_accessibility(zones, by_section: gpd.GeoDataFrame) -> gpd.GeoDataFrame
     return result[[*columns, *others, "geometry"]].reset_index()
 
 
+def _autocorrelation(units: gpd.GeoDataFrame) -> dict:
+    """Global Moran's I per indicator, and a LISA cluster column `lisa_<indicator>`
+    added to `units` in place (section 2.2, D16)."""
+    weights = row_standardize(queen_contiguity(units.geometry))
+    rng = np.random.default_rng(AUTOCORRELATION_SEED)
+    result = {}
+    for column in _indicators(units):
+        global_i = moran(units[column], weights, rng=rng)
+        result[column] = {
+            "i": round(global_i.i, 4),
+            "expected": round(global_i.expected, 5),
+            "p_value": global_i.p_value,
+        }
+        units[f"lisa_{column}"] = local_moran(units[column], weights, rng=rng).cluster
+    return result
+
+
 def _indicators(df: pd.DataFrame) -> list[str]:
     return [c for c in df.columns if c.startswith("access_")]
 
@@ -168,7 +195,7 @@ def _column(decay: str, d0: int) -> str:
     return f"access_{decay}_{d0}"
 
 
-def _summary(city_name: str, by_zone, by_section, centres) -> dict:
+def _summary(city_name: str, by_zone, by_section, centres, moran_by_level: dict) -> dict:
     columns = _indicators(by_section)
     population = by_section["population"]
     return {
@@ -194,11 +221,22 @@ def _summary(city_name: str, by_zone, by_section, centres) -> dict:
             c: round(float((population * by_section[c]).sum() / PER_POPULATION), 2) for c in columns
         },
         "total_capacity": float(centres["capacity"].sum()),
+        "moran": moran_by_level,
+        "lisa_clusters": {
+            level: {
+                c: {k: int(v) for k, v in df[f"lisa_{c}"].value_counts().items()} for c in columns
+            }
+            for level, df in (("sections", by_section), ("zones", by_zone))
+        },
     }
 
 
 def _to_web(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    out = gdf.to_crs("EPSG:4326")
+    out = gdf.copy()
+    # Inhabitants per km2, measured in the metric CRS. Only used by the map to
+    # fade sparsely populated areas, so it is not part of the processed data.
+    out["density"] = (out["population"] / (out.geometry.area / 1e6)).round(1)
+    out = out.to_crs("EPSG:4326")
     out["nearest_centre_m"] = out["nearest_centre_m"].replace(np.inf, None)
     # Round to keep files small: ~1 m precision is plenty for display.
     out.geometry = out.geometry.set_precision(1e-5)

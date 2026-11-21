@@ -7,8 +7,14 @@
     type GeoJSONSource,
   } from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import type { Centres, SectionProperties, Sections, ZoneProperties, Zones } from './data'
-  import { fillColourExpression, type Classes } from './scale'
+  import type { Centres, Cluster, Layer, SectionProperties, Sections, ZoneProperties, Zones } from './data'
+  import {
+    densityOpacityExpression,
+    fillColourExpression,
+    FILL_OPACITY,
+    lisaColourExpression,
+    type Classes,
+  } from './scale'
 
   interface Props {
     center: [number, number]
@@ -18,9 +24,21 @@
     centres?: Centres
     indicator?: string
     classes?: Classes
+    layer?: Layer
+    // Fade sparsely populated areas
+    fadeByDensity?: boolean
   }
 
-  let { center, zoom, zones, centres, indicator, classes }: Props = $props()
+  let { center, zoom, zones, centres, indicator, classes, layer = 'access', fadeByDensity = true }: Props = $props()
+
+  // User-facing text stays in Spanish (D13)
+  const CLUSTER_LABELS: Record<Cluster, string> = {
+    'low-low': 'bolsa de mal acceso (bajo-bajo)',
+    'low-high': 'islote mal servido (bajo-alto)',
+    'high-low': 'islote bien servido (alto-bajo)',
+    'high-high': 'zona bien servida (alto-alto)',
+    not_significant: 'no significativa',
+  }
   let container: HTMLDivElement
   let map: MapLibreMap | undefined = $state()
   let styleReady = $state(false)
@@ -64,7 +82,7 @@
     // Insert below the basemap labels so street names stay readable.
     const firstSymbol = m.getStyle().layers.find((l) => l.type === 'symbol')?.id
     m.addLayer(
-      { id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-opacity': 0.75 } },
+      { id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-opacity': FILL_OPACITY } },
       firstSymbol,
     )
     m.addLayer(
@@ -100,9 +118,10 @@
         .setLngLat(e.lngLat)
         .setHTML(
           `${title}<br>` +
-            `Población: ${formatInteger.format(p.population)}<br>` +
+            `Población: ${formatInteger.format(p.population)} (${formatInteger.format(p.density)} hab./km²)<br>` +
             `Accesibilidad: ${formatNumber.format(Number(p[indicator as `access_${string}`]))} centros / 10 000 hab.<br>` +
-            (isSection ? `Centro más cercano: ${distance}` : `Distancia media al centro más cercano: ${distance}`),
+            (isSection ? `Centro más cercano: ${distance}` : `Distancia media al centro más cercano: ${distance}`) +
+            `<br>Agrupación LISA: ${CLUSTER_LABELS[p[`lisa_${indicator}` as `lisa_${string}`]] ?? '—'}`,
         )
         .addTo(m)
     })
@@ -116,15 +135,19 @@
     }
   })
 
-  // Recolour whenever the indicator or its classes change.
+  // Recolour whenever the indicator, its classes or the layer change.
   $effect(() => {
     if (!map || !styleReady || !indicator || !classes || !zones) return
     if (!map.getLayer('zones-fill')) return
-    map.setPaintProperty(
-      'zones-fill',
-      'fill-color',
-      fillColourExpression(indicator, classes) as ExpressionSpecification,
-    )
+    const expression =
+      layer === 'lisa' ? lisaColourExpression(`lisa_${indicator}`) : fillColourExpression(indicator, classes)
+    map.setPaintProperty('zones-fill', 'fill-color', expression as ExpressionSpecification)
+  })
+
+  $effect(() => {
+    if (!map || !styleReady || !zones || !map.getLayer('zones-fill')) return
+    const opacity = fadeByDensity ? (densityOpacityExpression() as ExpressionSpecification) : FILL_OPACITY
+    map.setPaintProperty('zones-fill', 'fill-opacity', opacity)
   })
 </script>
 

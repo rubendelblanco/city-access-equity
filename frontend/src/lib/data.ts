@@ -4,6 +4,9 @@ import type { FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson'
 export type Decay = 'binary' | 'gaussian'
 /** Spatial unit shown on the map: neighbourhoods or census sections (D15). */
 export type Unit = 'zones' | 'sections'
+/** What the map colours: the accessibility index or its LISA clusters (D16). */
+export type Layer = 'access' | 'lisa'
+export type Cluster = 'high-high' | 'low-low' | 'high-low' | 'low-high' | 'not_significant'
 
 interface UnitProperties {
   zone_id: string
@@ -11,10 +14,14 @@ interface UnitProperties {
   district_name: string
   population: number
   population_date: string
+  // Inhabitants per km2
+  density: number
   // Sections: distance to the nearest centre. Zones: its population-weighted mean.
   nearest_centre_m: number | null
   // access_<decay>_<threshold>: facilities per 10,000 inhabitants
   [indicator: `access_${string}`]: number
+  // lisa_access_<decay>_<threshold>: LISA cluster of that indicator
+  [cluster: `lisa_${string}`]: Cluster
 }
 
 export interface ZoneProperties extends UnitProperties {
@@ -50,6 +57,8 @@ export interface Summary {
   // sum_i P_i A_i: equals total_capacity when no supply is lost
   supply_reached: Record<string, number>
   total_capacity: number
+  moran: Record<Unit, Record<string, { i: number; expected: number; p_value: number }>>
+  lisa_clusters: Record<Unit, Record<string, Partial<Record<Cluster, number>>>>
 }
 
 export type Zones = FeatureCollection<Polygon | MultiPolygon, ZoneProperties>

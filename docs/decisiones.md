@@ -179,3 +179,21 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - Centroide del barrio ponderado por población: sigue siendo un único punto, que en barrios con varios núcleos de población puede caer entre ellos.
   - Rejilla regular con población estimada (*dasimetría*): más fina, pero la población de cada celda no es un dato oficial, sino una estimación que habría que justificar.
 - **Consecuencia:** resuelve la pregunta abierta 4 y sustituye el punto de demanda de [D14](#d14).
+
+<a id="d16"></a>
+
+## D16 · Autocorrelación espacial: contigüidad queen y 999 permutaciones
+- **Fecha:** 2026-11-21
+- **Estado:** provisional
+- **Decisión:**
+  - **Pesos:** contigüidad *queen* (vecinas si comparten al menos un punto de frontera), estandarizada por filas.
+  - **Inferencia:** 999 permutaciones con semilla fija; permutación condicional para LISA; $\alpha = 0{,}05$ sin corrección por comparaciones múltiples.
+  - **Niveles:** secciones censales y barrios, para todos los indicadores.
+  - **Implementación propia** en `models`, sin `libpysal` ni `esda`.
+  - Formulación exacta en `metodologia.md`, sección 2.2.
+- **Motivo:**
+  - Queen es la opción estándar para polígonos que cubren todo el territorio. Además, la cartografía municipal comparte bordes exactos y no tiene islas: cada sección tiene entre 2 y 32 vecinas (mediana 6).
+  - Los $k$ vecinos más próximos se pensaron para el caso contrario, con zonas aisladas o de tamaños muy distintos.
+  - Implementarlo a mano mantiene la fórmula a la vista, como el resto de modelos, y son pocas líneas.
+- **Alternativas descartadas:** $k$ vecinos más próximos, pesos por distancia inversa (introducen otro parámetro sin justificación clara), `esda` (dependencia pesada para dos estadísticos).
+- **Pendiente:** corrección FDR, y comprobar si el resultado cambia con contigüidad *rook* o con $k$ vecinos (análisis de sensibilidad).

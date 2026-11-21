@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay, type Unit } from './lib/data'
+  import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay, type Layer, type Unit } from './lib/data'
   import Legend from './lib/Legend.svelte'
+  import LisaLegend from './lib/LisaLegend.svelte'
   import MapView from './lib/MapView.svelte'
   import { quantileClasses } from './lib/scale'
 
@@ -15,12 +16,19 @@
     zones: 'Barrio',
     sections: 'Sección censal',
   }
+  const UNIT_PLURAL: Record<Unit, string> = { zones: 'barrios', sections: 'secciones' }
+  const LAYER_LABELS: Record<Layer, string> = {
+    access: 'Accesibilidad',
+    lisa: 'Agrupaciones espaciales (LISA)',
+  }
 
   let data: CityData | undefined = $state()
   let loadError = $state('')
   let decay: Decay = $state('gaussian')
   let threshold = $state(1500)
   let unit: Unit = $state('zones')
+  let layer: Layer = $state('access')
+  let fadeByDensity = $state(true)
 
   $effect(() => {
     loadCityData(CITY)
@@ -60,6 +68,17 @@
       </p>
 
       <fieldset>
+        <legend>Qué mostrar</legend>
+        {#each Object.entries(LAYER_LABELS) as [key, label] (key)}
+          <label><input type="radio" bind:group={layer} value={key} /> {label}</label>
+        {/each}
+      </fieldset>
+
+      <label class="check">
+        <input type="checkbox" bind:checked={fadeByDensity} /> Atenuar las zonas poco pobladas
+      </label>
+
+      <fieldset>
         <legend>Unidad en el mapa</legend>
         {#each Object.entries(UNIT_LABELS) as [key, label] (key)}
           <label><input type="radio" bind:group={unit} value={key} /> {label}</label>
@@ -80,7 +99,9 @@
         {/each}
       </fieldset>
 
-      {#if classes}
+      {#if layer === 'lisa'}
+        <LisaLegend counts={s.lisa_clusters[unit][indicator]} unitLabel={UNIT_PLURAL[unit]} />
+      {:else if classes}
         <Legend {classes} />
       {/if}
 
@@ -88,6 +109,11 @@
         <dt>Desigualdad (Gini ponderado)</dt>
         <dd>
           {s.gini.sections[indicator]?.toFixed(3)} por sección · {s.gini.zones[indicator]?.toFixed(3)} por barrio
+        </dd>
+        <dt>Autocorrelación espacial (I de Moran)</dt>
+        <dd>
+          {s.moran.sections[indicator]?.i.toFixed(3)} por sección · {s.moran.zones[indicator]?.i.toFixed(3)} por barrio
+          <small>(p ≤ {Math.max(s.moran.sections[indicator]?.p_value, s.moran.zones[indicator]?.p_value).toFixed(3)})</small>
         </dd>
         <dt>Población sin centro a su alcance</dt>
         <dd>
@@ -114,6 +140,8 @@
     centres={data?.centres}
     {indicator}
     {classes}
+    {layer}
+    {fadeByDensity}
   />
 </main>
 
@@ -170,6 +198,11 @@
 
   dd {
     margin: 0 0 0.5rem;
+  }
+
+  .check {
+    display: block;
+    margin: -0.25rem 0 0.75rem;
   }
 
   .error {

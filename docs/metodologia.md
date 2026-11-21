@@ -81,13 +81,39 @@ Se acompaña de la **curva de Lorenz** correspondiente.
 
 ### 2.2 Autocorrelación espacial
 
-**I de Moran global** (Moran, 1950), con matriz de pesos espaciales $w_{ik}$ (contigüidad queen o $k$ vecinos más próximos, por decidir):
+Se calcula sobre $A_i$ en los dos niveles (secciones y barrios) y para cada indicador. Notación: $n$ es el número de zonas, $\bar{A} = \frac{1}{n}\sum_i A_i$ es la media **sin ponderar** y $z_i = A_i - \bar{A}$. A diferencia del Gini, cada zona cuenta lo mismo; es la definición estándar y, con secciones de población parecida, la diferencia es pequeña.
 
-$$I = \frac{n}{\sum_i \sum_k w_{ik}} \cdot \frac{\sum_i \sum_k w_{ik}(A_i - \bar{A})(A_k - \bar{A})}{\sum_i (A_i - \bar{A})^2}$$
+**Matriz de pesos espaciales** ([D16](decisiones.md#d16)). Contigüidad *queen*: $c_{ik} = 1$ si las zonas $i \ne k$ comparten al menos un punto de su frontera, y $0$ en otro caso ($c_{ii} = 0$). Se estandariza por filas:
 
-La significación se evalúa por permutaciones.
+$$w_{ik} = \frac{c_{ik}}{\sum_l c_{il}}, \qquad \text{de modo que } \sum_k w_{ik} = 1 \text{ y } S_0 = \sum_i \sum_k w_{ik} = n$$
 
-**LISA** (Anselin, 1995): versión local del I de Moran, para clasificar cada zona como alto-alto, bajo-bajo, alto-bajo o bajo-alto.
+Así, $\sum_k w_{ik} z_k$ es la media de los vecinos de $i$ (el *retardo espacial*).
+
+**I de Moran global** (Moran, 1950):
+
+$$I = \frac{n}{S_0} \cdot \frac{\sum_i \sum_k w_{ik}\, z_i z_k}{\sum_i z_i^2}$$
+
+$I > 0$ indica que zonas parecidas tienden a ser vecinas (agrupación); $I < 0$, que se alternan; su valor esperado sin autocorrelación es $-1/(n-1)$.
+
+**LISA** (Anselin, 1995), el I de Moran local de cada zona:
+
+$$I_i = \frac{z_i}{m_2} \sum_k w_{ik} z_k, \qquad m_2 = \frac{1}{n}\sum_i z_i^2$$
+
+Con pesos estandarizados por filas se cumple $\sum_i I_i = n \cdot I$, lo que sirve como comprobación automática.
+
+**Significación por permutaciones**, con $R = 999$ permutaciones y semilla fija para que el resultado sea reproducible:
+- *Global:* se recalcula $I$ permutando al azar los valores entre todas las zonas.
+- *Local (permutación condicional):* se fija $z_i$ y se asignan a los vecinos de $i$ valores tomados al azar, sin reemplazo, de las otras $n-1$ zonas.
+- *Pseudo p-valor:* sea $M$ el número de permutaciones con un valor mayor o igual que el observado. Si $M > R/2$, se toma $M \leftarrow R - M$ (es decir, se cuenta en la cola del lado en que cae el valor observado). Entonces $p = (M + 1)/(R + 1)$.
+
+**Clasificación LISA**, con nivel de significación $\alpha = 0{,}05$. Una zona con $p \le \alpha$ se clasifica según el signo de $z_i$ y de su retardo $\sum_k w_{ik} z_k$:
+
+| | Retardo > 0 | Retardo < 0 |
+|---|---|---|
+| $z_i > 0$ | alto-alto (zona bien servida rodeada de zonas bien servidas) | alto-bajo (islote bien servido) |
+| $z_i < 0$ | bajo-alto (islote mal servido) | bajo-bajo (bolsa de mal acceso) |
+
+Las zonas con $p > \alpha$ quedan como no significativas. Con miles de contrastes simultáneos habrá falsos positivos (con $\alpha = 0{,}05$, del orden del 5 %); una corrección por comparaciones múltiples (Bonferroni o FDR) queda como mejora posible.
 
 ### 2.3 Relación con la renta
 
@@ -146,6 +172,11 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 - **La población sin acceso baja a la mitad** (del 14,3 % al 7,6 % con 1500 m). Buena parte de la cifra anterior era un artefacto del centroide, no un problema real de acceso.
 - **El Gini depende de la unidad (MAUP).** Por barrio sale mucho más bajo que por sección (0,190 frente a 0,312), porque la media de cada barrio compensa sus secciones bien y mal servidas. Las dos cifras miden cosas distintas y hay que presentarlas juntas. La sensibilidad al umbral se mantiene.
 - **Red frente a línea recta.** Para los pares sección–centro a menos de 2 km en línea recta, la distancia a pie es, en mediana, 1,30 veces la distancia en línea recta. Hasta el centro más cercano, 1,40 (percentil 5: 1,16; percentil 95: 2,32). Justifica [D3](decisiones.md#d3). La cifra de 1,26 que se dio el 2026-11-19 no indicaba sobre qué pares se calculó y no se ha podido reproducir; queda sustituida por estas.
+- **Autocorrelación espacial ([D16](decisiones.md#d16)), gaussiano con 1500 m.**
+  - **Por sección:** agrupación clara, con $I = 0{,}389$ ($p = 0{,}001$; esperado $\approx 0$). LISA marca 475 secciones bajo-bajo (bolsas de mal acceso, sobre todo en la periferia) y 362 alto-alto. Los demás indicadores dan resultados parecidos ($I$ entre 0,30 y 0,42).
+  - **Por barrio:** sale negativo ($I = -0{,}123$, $p = 0{,}003$), pero **es un artefacto de un valor atípico**. El barrio de El Pardo (un pueblo aislado en el monte con su propio centro y 3 485 habitantes) concentra el 70 % de $\sum_i z_i^2$, y sus vecinos tienen acceso nulo. Sin El Pardo, $I = +0{,}094$; calculado sobre los rangos, $I = 0{,}052$ ($p = 0{,}12$, no significativo). Conclusión: por barrio no hay una autocorrelación robusta, porque la media del barrio diluye las bolsas que sí aparecen por sección.
+  - **El mismo atípico por sección:** la sección del pueblo de El Pardo tiene $A_i = 8{,}78$ (la mediana es 0,39) y concentra el 42 % de $\sum_i z_i^2$. Aun así, el resultado por sección es robusto: sobre los rangos, $I = 0{,}73$. Ver la pregunta abierta 9.
+  - **Validación:** el I global y la matriz de pesos coinciden exactamente con PySAL (`esda` y `libpysal`). El I local de `esda` difiere en un factor $(n-1)/n$, porque usa la varianza muestral; aquí se sigue la fórmula de Anselin con $m_2 = \frac{1}{n}\sum_i z_i^2$. Las clasificaciones coinciden en el 97,7 % de las zonas; la diferencia se debe a que las permutaciones aleatorias son distintas.
 - **Error corregido en las distancias.** Cuando dos calles unían los mismos dos nodos de la red, sus longitudes se sumaban en lugar de tomar la más corta. Afectaba poco: en las distancias entre barrios y centros, la mediana cambia un 0,03 %, el percentil 95 un 1,4 % y el peor caso un 19 %. Hay un test que lo cubre.
 
 ### Con centroides de barrio (2026-11-19, superado)
@@ -176,6 +207,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
    - **Asignación por área:** cada zona tiene un hospital de referencia, así que la pregunta 1 (acceso potencial frente a real) pesa todavía más.
 
    Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
+9. **Valores atípicos en el I de Moran.** El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal.
 
 ---
 
