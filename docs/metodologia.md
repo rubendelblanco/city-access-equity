@@ -117,9 +117,9 @@ Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gin
 
 ## Hallazgos del prototipo (centros de salud, Madrid, 2026-11-19)
 
-Resultados preliminares con los parámetros de D14. Sirven para orientar el trabajo, no como conclusiones.
+Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
 
-- **Red frente a línea recta.** La distancia por la red peatonal es, en mediana, 1,26 veces la distancia en línea recta (percentil 5: 1,13; percentil 95: 1,66). Es coherente con la bibliografía y justifica D3.
+- **Red frente a línea recta.** La distancia por la red peatonal es, en mediana, 1,26 veces la distancia en línea recta (percentil 5: 1,13; percentil 95: 1,66). Es coherente con la bibliografía y justifica [D3](decisiones.md#d3).
 - **Desigualdad.** Gini ponderado de 0,344 (gaussiano, 1500 m). Baja a 0,289 con 2000 m y sube a 0,50 con 1000 m: el resultado es **muy sensible al umbral**, y eso hay que discutirlo.
 - **Población sin acceso.** El 14,3 % de la población (≈ 500 000 personas) vive en barrios sin ningún centro a 1500 m a pie del centroide.
 - **H1 · El centroide del barrio como punto de demanda falla en barrios grandes.**
@@ -139,6 +139,13 @@ Resultados preliminares con los parámetros de D14. Sirven para orientar el trab
 5. **Efecto borde:** los residentes de la periferia pueden usar recursos de municipios vecinos. ¿Se incluyen los recursos cercanos fuera del término municipal?
 6. **Demanda ponderada:** ¿población total o ponderada por edad según el tipo de recurso?
 7. **Candidatos para la optimización:** ¿solares municipales reales, una rejilla regular o los centroides de las zonas?
+8. **Hospitales como recurso aparte.** El prototipo solo incluye atención primaria. Los hospitales se tratarían como un recurso distinto, nunca mezclado con los centros de salud, porque cambian todos los parámetros del modelo:
+   - **Umbral $d_0$:** al hospital no se va andando; habría que medir en tiempo de transporte público (o en coche) y con un umbral mucho mayor.
+   - **Capacidad $S_j$:** con $S_j = 1$ un gran hospital contaría igual que un centro de salud; lo natural es usar camas.
+   - **Solo públicos:** la fuente municipal mezcla hospitales públicos y privados; hay que filtrarlos con otra fuente (ver `datos.md`).
+   - **Asignación por área:** cada zona tiene un hospital de referencia, así que la pregunta 1 (acceso potencial frente a real) pesa todavía más.
+
+   Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
 
 ---
 

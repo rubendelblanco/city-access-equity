@@ -71,6 +71,16 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
   - **No trae capacidad** (profesionales, consultas) ni **zona básica de salud**, así que de momento $S_j = 1$ (pregunta abierta 2).
   - **Solo cubre el municipio:** no aparecen los centros de municipios limítrofes (efecto borde, pregunta abierta 5).
 
+### Hospitales
+- **Estado:** candidata (pregunta abierta 8 en `metodologia.md`)
+- **Qué contiene:** la categoría `HospitalesClinicasSanatorios` del mismo fichero que los centros de salud (`212769-0-atencion-medica`): 53 registros con coordenadas.
+- **Problemas conocidos / limitaciones:**
+  - Mezcla hospitales públicos (Clínico San Carlos, Gregorio Marañón…) con privados (HM, HLA…) y con clínicas; el fichero no dice cuál es cuál.
+  - No trae capacidad (camas).
+  - Solo cubre el término municipal; varios hospitales de referencia de barrios periféricos están fuera (efecto borde, pregunta abierta 5).
+- **Fuente complementaria:** Catálogo Nacional de Hospitales (Ministerio de Sanidad), que publica cada año la dependencia funcional (pública o privada) y el número de camas de cada hospital. URL y formato pendientes de verificar; habría que cruzarlo con el fichero municipal por nombre o por coordenadas.
+- **Otras categorías del mismo fichero** que podrían ser recursos aparte: salud mental (26), especialidades (19), prevención (27), drogodependencias (18).
+
 ### Equipamientos municipales (juntas de distrito, bibliotecas, polideportivos…)
 - **Estado:** candidata
 - **Proveedor:** Ayuntamiento de Madrid (datos.madrid.es)

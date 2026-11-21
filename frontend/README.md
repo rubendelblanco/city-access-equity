@@ -1,6 +1,6 @@
 # Frontend
 
-SPA con Svelte 5, TypeScript y Vite. Mapa con MapLibre GL JS (D10).
+SPA con Svelte 5, TypeScript y Vite. Mapa con MapLibre GL JS ([D10](../docs/decisiones.md#d10)).
 
 ```powershell
 npm install

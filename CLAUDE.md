@@ -2,15 +2,15 @@
 
 TFG de Matemática Computacional: equidad espacial en el acceso a recursos públicos (centros de salud, juntas municipales, equipamientos…) por barrio. Ciudad inicial: Madrid.
 
-**Contexto:** todavía no hay tutor asignado (faltan unos curso y medio). El trabajo se adelanta como propuesta modular para presentarla al futuro tutor (D9 en `docs/decisiones.md`). Prioriza lo que se pueda demostrar y no des por cerrado un enfoque que el tutor podría cambiar.
+**Contexto:** todavía no hay tutor asignado (faltan unos curso y medio). El trabajo se adelanta como propuesta modular para presentarla al futuro tutor ([D9](docs/decisiones.md#d9)). Prioriza lo que se pueda demostrar y no des por cerrado un enfoque que el tutor podría cambiar.
 
 ## Reglas que siempre aplican
 
 - La ciudad es un parámetro. Nada específico de Madrid va fijado en el código; va en la configuración de cada ciudad.
-- Unidad espacial por defecto: barrio (o sección censal), nunca distrito. Ver D1 en `docs/decisiones.md`.
+- Unidad espacial por defecto: barrio (o sección censal), nunca distrito. Ver [D1](docs/decisiones.md#d1).
 - `data/raw/` y `data/processed/` no se versionan. Todo dato procesado tiene que poder regenerarse con un script.
 - Cada implementación de un modelo tiene que corresponder exactamente a su formulación en `docs/metodologia.md`. Si hay que cambiar la fórmula, se cambia primero el documento.
-- **Idioma (D13), sin excepciones:**
+- **Idioma ([D13](docs/decisiones.md#d13)), sin excepciones:**
   - **Todo lo relativo al desarrollo, SIEMPRE en inglés:** código, identificadores (variables, funciones, clases, módulos, paquetes, archivos de código), comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama.
   - **En español:** la documentación (`docs/`, `README`, `CLAUDE.md`), la memoria del TFG y los textos que ve el usuario en la interfaz.
 
@@ -26,10 +26,11 @@ TFG de Matemática Computacional: equidad espacial en el acceso a recursos públ
 ## Mantener la documentación al día
 
 - Fuente de datos nueva o problema encontrado en una existente → actualizar `docs/datos.md`.
-- Decisión no trivial (de método, de datos o de alcance) → añadir una entrada en `docs/decisiones.md`.
+- Decisión no trivial (de método, de datos o de alcance) → añadir una entrada en `docs/decisiones.md`, con su ancla.
+- Al citar una decisión en cualquier documento, enlázala: `[D3](docs/decisiones.md#d3)`, nunca «D3» a secas.
 - Pregunta abierta resuelta → moverla de «Preguntas abiertas» al apartado correspondiente y registrarla como decisión.
 
-## Estructura y stack (D10–D12)
+## Estructura y stack ([D10](docs/decisiones.md#d10)–[D12](docs/decisiones.md#d12))
 
 - `backend/`: Python 3.13 con `uv`. Paquete `city_resources`:
   - `models/`: **librería pura**; no importa nada del resto del paquete

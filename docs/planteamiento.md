@@ -30,7 +30,7 @@ El monitor (mapa/dashboard) es la parte visible. El núcleo del TFG son los mode
 
 ## Unidad espacial
 
-Barrio (131 en Madrid) o sección censal, no distrito (ver D1 en [decisiones.md](decisiones.md)).
+Barrio (131 en Madrid) o sección censal, no distrito (ver [D1](decisiones.md#d1)).
 
 ## Bloques del trabajo
 

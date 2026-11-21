@@ -6,11 +6,15 @@ Cada decisión no trivial (de método, de datos o de alcance) se apunta aquí co
 
 Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade una nueva.
 
+Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desde cualquier documento: `[D3](decisiones.md#d3)`. Al citar una decisión, enlázala siempre.
+
 ---
 
 ## Plantilla
 
 ```
+<a id="dn"></a>
+
 ## Dn · Título corto
 - **Fecha:** AAAA-MM-DD
 - **Estado:** provisional | aceptada | sustituida por Dm
@@ -21,6 +25,8 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
 
 ---
 
+<a id="d1"></a>
+
 ## D1 · Unidad espacial: barrio o sección censal, no distrito
 - **Fecha:** 2026-11-19
 - **Estado:** provisional
@@ -28,11 +34,15 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
 - **Motivo:** con 21 distritos hay muy pocas observaciones para la estadística espacial (I de Moran, LISA) y para medir la desigualdad. Además, el distrito agrega zonas muy heterogéneas.
 - **Alternativas descartadas:** distrito (demasiado grueso).
 
+<a id="d2"></a>
+
 ## D2 · La ciudad es un parámetro
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
 - **Decisión:** el código no contiene nada específico de Madrid; cada ciudad tiene su configuración (fuentes, CRS, unidad espacial…).
 - **Motivo:** el proyecto se plantea para varias ciudades a medio plazo, aunque se empiece solo con Madrid.
+
+<a id="d3"></a>
 
 ## D3 · Distancias por red viaria, no euclídeas
 - **Fecha:** 2026-11-19
@@ -41,16 +51,22 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
 - **Motivo:** la distancia en línea recta subestima el coste real de desplazarse, sobre todo cerca de barreras como la M-30, las vías del tren o el río.
 - **Alternativas descartadas:** distancia euclídea (se puede usar como referencia para compararla).
 
+<a id="d4"></a>
+
 ## D4 · El núcleo del TFG son los modelos; el monitor es la capa de presentación
 - **Fecha:** 2026-11-19
 - **Estado:** provisional (validar con el futuro tutor)
 - **Decisión:** el peso del trabajo recae en la medición (2SFCA), la desigualdad (Gini, Moran/LISA) y la optimización (p-mediana, MCLP). El monitor visualiza los resultados.
 - **Motivo:** un monitor que solo cuente recursos tiene poco contenido de matemática computacional.
 
+<a id="d5"></a>
+
 ## D5 · Stack: Python
 - **Fecha:** 2026-11-19
-- **Estado:** sustituida por D10
+- **Estado:** sustituida por [D10](#d10)
 - **Decisión:** Python 3.13 con geopandas, osmnx/networkx, PuLP u OR-Tools y Streamlit/Folium.
+
+<a id="d6"></a>
 
 ## D6 · Los datos no se versionan
 - **Fecha:** 2026-11-19
@@ -58,17 +74,23 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
 - **Decisión:** `data/raw/` y `data/processed/` quedan fuera de git. Todo se regenera con scripts y cada fuente se documenta en `datos.md`.
 - **Motivo:** tamaño del repositorio, licencias y reproducibilidad.
 
+<a id="d7"></a>
+
 ## D7 · Documentación por capas; las skills, más adelante
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
 - **Decisión:** `CLAUDE.md` funciona como índice breve que apunta a `docs/`. Las skills (`/nueva-fuente`, `/nuevo-recurso`…) se crearán después de haber hecho cada tarea al menos una vez a mano.
 - **Motivo:** CLAUDE.md se carga en todas las sesiones, así que conviene que sea corto. Una skill escrita antes de conocer el proceso real suele acabar reescrita.
 
+<a id="d8"></a>
+
 ## D8 · Primer prototipo: centros de salud en Madrid
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
 - **Decisión:** el primer recurso que se implementa de principio a fin es el de los centros de salud.
 - **Motivo:** es el recurso con más bibliografía de accesibilidad (el 2SFCA nació para la atención primaria) y con más interés social.
+
+<a id="d9"></a>
 
 ## D9 · Adelantar el trabajo antes de tener tutor, como propuesta modular
 - **Fecha:** 2026-11-19
@@ -79,6 +101,8 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
   - El enfoque puede cambiar cuando haya tutor; las decisiones de método se mantienen como `provisional`.
   - Hay que priorizar un prototipo demostrable (centros de salud) frente a cerrar todos los bloques.
   - Pendiente: revisar la normativa de TFG de la facultad sobre el trabajo previo a la asignación.
+
+<a id="d10"></a>
 
 ## D10 · Stack y arquitectura: pipeline + API ligera + SPA
 - **Fecha:** 2026-11-19
@@ -91,12 +115,16 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
 - **Motivo:** el autor es desarrollador web y prefiere herramientas ligeras. Streamlit resulta demasiado rígido para la aplicación final (sigue sirviendo para exploración en `notebooks/`). Svelte es lo más cercano a vanilla JS, pero resuelve la sincronización de estado entre mapa, panel y gráficos. TypeScript detecta en compilación los desajustes con los datos del backend y no tiene coste en tiempo de ejecución.
 - **Alternativas descartadas:** Streamlit (rígido), Django (aporta administración, usuarios y ORM, que no hacen falta), vanilla JS (viable, pero obliga a escribir un store y eventos a mano), SvelteKit (rutas y SSR innecesarios), JS con JSDoc (más incómodo que TS con tipos generados).
 
+<a id="d11"></a>
+
 ## D11 · Almacenamiento: GeoParquet + DuckDB, sin servidor de base de datos
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
 - **Decisión:** los datos procesados se guardan como **GeoParquet** en `data/processed/<city>/`. Las consultas se hacen con **DuckDB** (embebido, extensión `spatial`). La red viaria se guarda como caché de osmnx (GraphML).
 - **Motivo:** el volumen es pequeño (MB), los datos son casi siempre de solo lectura y los escenarios son efímeros. No hace falta un servidor, y GeoParquet se exporta fácilmente a GeoJSON para una versión estática del frontend.
-- **Alternativas descartadas:** PostgreSQL + PostGIS (servidor, Docker y migraciones sin beneficio con el volumen actual; queda como salida prevista, ver D12), SQLite/SpatiaLite (peor para análisis).
+- **Alternativas descartadas:** PostgreSQL + PostGIS (servidor, Docker y migraciones sin beneficio con el volumen actual; queda como salida prevista, ver [D12](#d12)), SQLite/SpatiaLite (peor para análisis).
+
+<a id="d12"></a>
 
 ## D12 · Escalabilidad: preparar los puntos de cambio, no la infraestructura
 - **Fecha:** 2026-11-19
@@ -116,12 +144,16 @@ Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade 
 
 - **Motivo:** el TFG se evalúa por los modelos, así que conviene aislarlos. Este plan sirve además para el apartado de trabajo futuro de la memoria.
 
+<a id="d13"></a>
+
 ## D13 · Idioma: desarrollo en inglés, documentación en español
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
 - **Decisión:** todo lo relativo al desarrollo va **siempre en inglés**: código, identificadores, comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama. La documentación (`docs/`, README, CLAUDE.md), la memoria y los textos visibles de la interfaz van en español.
 - **Motivo:** convención estándar del desarrollo de software. Facilita reutilizar el código, que lo lean otras personas y usarlo como portfolio.
 - **Consecuencia:** el paquete pasa a llamarse `city_resources` (antes `recursos_ciudad`) y sus subpaquetes se renombran (`modelos` → `models`, `datos` → `sources`, `almacen` → `storage`, `ciudades` → `cities`).
+
+<a id="d14"></a>
 
 ## D14 · Parámetros del prototipo de centros de salud
 - **Fecha:** 2026-11-19
