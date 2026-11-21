@@ -119,6 +119,22 @@ Las zonas con $p > \alpha$ quedan como no significativas. Con miles de contraste
 
 Correlación (y, posiblemente, regresión espacial) entre $A_i$ y la renta media de la zona $i$.
 
+### 2.4 Acceso por grupos de población (siguiente paso)
+
+El Gini y el LISA dicen *cuánto* y *dónde* es desigual el acceso, pero no *a quién* le toca el peor. Para un grupo $g$ (mayores de 65 años, menores de 15, población extranjera…), con $P_{ig}$ personas del grupo en la sección $i$, su **acceso medio** es:
+
+$$\bar{A}_g = \frac{\sum_i P_{ig} A_i}{\sum_i P_{ig}}$$
+
+Se compara con el del resto de la población, o con el de toda la ciudad ($\bar{A} = \sum_i P_i A_i / \sum_i P_i$), mediante el cociente $\bar{A}_g / \bar{A}$: si es menor que 1, el grupo vive, en promedio, en zonas peor servidas. También se puede calcular qué parte del grupo vive en secciones bajo-bajo o sin acceso, y compararla con la parte de la población total.
+
+- **Datos:** el padrón por sección ya trae la edad y la nacionalidad (`datos.md`), así que no hace falta ninguna fuente nueva.
+- **Relación con la pregunta abierta 6:** allí la edad pondera la *demanda* (los mayores usan más el centro de salud); aquí sirve para *repartir* el resultado entre grupos. Son dos usos distintos y compatibles.
+- Es una medida próxima a los índices de exposición de la literatura sobre segregación (paquete `segregation` de PySAL), aplicada al acceso en lugar de a la composición de los vecindarios.
+
+### 2.5 Posible extensión: regionalización
+
+Agrupar secciones contiguas en regiones homogéneas en acceso, con algoritmos como SKATER o max-p (paquete `spopt` de PySAL). Las regiones resultantes no dependerían de los límites administrativos, lo que da una respuesta al problema de la unidad espacial (MAUP, sección 1.4). Queda como trabajo futuro: es interesante, pero no es central para el TFG.
+
 ---
 
 ## 3. Optimización de la localización
@@ -147,6 +163,7 @@ $$\max \sum_i P_i z_i \quad \text{s.a.} \quad z_i \le \sum_{j \in N_i} x_j \;\; 
 - Exacto: programación lineal entera (PuLP con CBC, o OR-Tools).
 - Heurísticas: voraz (*greedy*), intercambio de Teitz-Bart, metaheurística (por ejemplo, recocido simulado o GRASP).
 - Comparación de calidad de la solución (gap respecto al óptimo) y de tiempo de cómputo según crece el tamaño del problema.
+- **Validación:** el paquete `spopt` de PySAL implementa la p-mediana y el MCLP. Igual que con Moran y LISA (sección 2.2), la implementación propia se contrastará con él en un entorno aparte, sin añadirlo como dependencia del proyecto.
 
 ### 3.4 Posible extensión
 Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gini o maximizar la accesibilidad mínima), que es no lineal. Encaja bien con la parte de heurísticas.
@@ -177,6 +194,10 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
   - **Por barrio:** sale negativo ($I = -0{,}123$, $p = 0{,}003$), pero **es un artefacto de un valor atípico**. El barrio de El Pardo (un pueblo aislado en el monte con su propio centro y 3 485 habitantes) concentra el 70 % de $\sum_i z_i^2$, y sus vecinos tienen acceso nulo. Sin El Pardo, $I = +0{,}094$; calculado sobre los rangos, $I = 0{,}052$ ($p = 0{,}12$, no significativo). Conclusión: por barrio no hay una autocorrelación robusta, porque la media del barrio diluye las bolsas que sí aparecen por sección.
   - **El mismo atípico por sección:** la sección del pueblo de El Pardo tiene $A_i = 8{,}78$ (la mediana es 0,39) y concentra el 42 % de $\sum_i z_i^2$. Aun así, el resultado por sección es robusto: sobre los rangos, $I = 0{,}73$. Ver la pregunta abierta 9.
   - **Validación:** el I global y la matriz de pesos coinciden exactamente con PySAL (`esda` y `libpysal`). El I local de `esda` difiere en un factor $(n-1)/n$, porque usa la varianza muestral; aquí se sigue la fórmula de Anselin con $m_2 = \frac{1}{n}\sum_i z_i^2$. Las clasificaciones coinciden en el 97,7 % de las zonas; la diferencia se debe a que las permutaciones aleatorias son distintas.
+- **Salamanca: barrios de renta alta con secciones de acceso bajo.** Llama la atención que salgan bolsas bajo-bajo en el distrito de Salamanca, pero son pocas: 13 de sus 124 secciones. En conjunto, el distrito tiene un acceso mediano algo superior al de la ciudad (0,41 frente a 0,39) y el centro más cercano a la misma distancia (unos 660 m). Las secciones bajas se explican por tres limitaciones del modelo, que conviene discutir en la memoria:
+  - **Densidad:** unos 27 000 hab./km², casi cinco veces la media de la ciudad. El 2SFCA mide la oferta por habitante que compite por ella, no la cercanía, así que un centro cercano pero muy compartido da un valor bajo.
+  - **Capacidad:** con $S_j = 1$, los centros grandes de las zonas densas cuentan igual que los pequeños (pregunta abierta 2).
+  - **Demanda real:** el modelo supone que toda la población usa la sanidad pública. En zonas de renta alta, el uso de seguros privados reduce la demanda efectiva, así que el acceso real probablemente es mejor de lo que indica el índice. El cruce con la renta (sección 2.3) permitiría contrastarlo.
 - **Error corregido en las distancias.** Cuando dos calles unían los mismos dos nodos de la red, sus longitudes se sumaban en lugar de tomar la más corta. Afectaba poco: en las distancias entre barrios y centros, la mediana cambia un 0,03 %, el percentil 95 un 1,4 % y el peor caso un 19 %. Hay un test que lo cubre.
 
 ### Con centroides de barrio (2026-11-19, superado)
