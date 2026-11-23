@@ -38,7 +38,7 @@ NETWORK_BUFFER_M = 2000
 THRESHOLDS_M = (1000, 1500, 2000)
 DEFAULT_THRESHOLD_M = 1500
 DEFAULT_DECAY = "gaussian"
-# Accessibility is reported as facilities per 10,000 inhabitants.
+# Accessibility is reported as capacity units (doctors, D17) per 10,000 inhabitants.
 PER_POPULATION = 10_000
 # Fixed seed so the permutation p-values are reproducible (D16).
 AUTOCORRELATION_SEED = 2026
@@ -207,7 +207,7 @@ def _summary(city_name: str, by_zone, by_section, centres, moran_by_level: dict)
         "facilities": len(centres),
         "population": int(population.sum()),
         "population_date": str(by_section["population_date"].iloc[0]),
-        "units": f"facilities per {PER_POPULATION:,} inhabitants",
+        "units": f"doctors (family medicine + paediatrics) per {PER_POPULATION:,} inhabitants",
         "default": _column(DEFAULT_DECAY, DEFAULT_THRESHOLD_M),
         "indicators": columns,
         "gini": {

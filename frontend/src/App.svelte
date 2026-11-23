@@ -62,7 +62,7 @@
     {:else}
       {@const s = data.summary}
       <p class="intro">
-        Índice de accesibilidad 2SFCA: centros de salud disponibles por cada 10 000 habitantes, teniendo en cuenta
+        Índice de accesibilidad 2SFCA: médicos de los centros de salud (medicina de familia y pediatría) disponibles por cada 10 000 habitantes, teniendo en cuenta
         la distancia a pie y la población que compite por cada centro. Se calcula por sección censal; el valor de
         cada barrio es la media de sus secciones ponderada por población.
       </p>
@@ -122,13 +122,13 @@
         </dd>
         <dt>Datos</dt>
         <dd>
-          {format.format(s.sections)} secciones en {s.zones} barrios · {s.facilities} centros · padrón a {s.population_date}
+          {format.format(s.sections)} secciones en {s.zones} barrios · {s.facilities} centros con {format.format(s.total_capacity)} médicos · padrón a {s.population_date}
         </dd>
       </dl>
 
       <p class="note">
         Prototipo. Distancias a pie desde el centroide de cada sección censal por la red peatonal de
-        OpenStreetMap. No incluye centros de municipios limítrofes.
+        OpenStreetMap. Médicos según la plantilla orgánica del SERMAS (plazas dotadas). No incluye centros de municipios limítrofes.
       </p>
     {/if}
   </aside>

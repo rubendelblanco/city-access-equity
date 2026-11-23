@@ -5,16 +5,39 @@ Turns the raw files into the common schema used by the rest of the pipeline
 docs/datos.md.
 """
 
+import re
+import unicodedata
 import zipfile
 from pathlib import Path
 
 import geopandas as gpd
 import pandas as pd
+import pdfplumber
 
 from city_resources.cities import CityConfig
 from city_resources.sources.download import download
 
 HEALTH_CENTRE_TYPE = "/contenido/entidadesYorganismos/CentrosAtencionMedica/CentrosSalud"
+# Staffing template (SERMAS): marker of the per-centre table and its columns.
+STAFFING_TABLE_MARKER = "PLAZAS ESTATUTARIAS EN CENTRO DE SALUD"
+STAFFING_COLUMNS = [
+    "family_doctors",
+    "paediatricians",
+    "nurses",
+    "community_nurses",
+    "admin_staff",
+    "nursing_assistants",
+    "porters",
+]
+# Municipal centre name -> staffing template name, where normalization is not
+# enough (docs/datos.md).
+STAFFING_NAME_ALIASES = {
+    "Centro de Salud Arroyo Medialegua": "C.S. ARROYO DE LA MEDIA LEGUA",
+    "Centro de Salud Benita Ávila": "C.S. BENITA DE AVILA",
+    "Centro de Salud Ciudad de los Periodistas": "C.S. CIUDAD PERIODISTAS",
+    "Centro de Salud Nuestra Señora de Fátima": "C.S. NTRA. SRA. DE FATIMA",
+    "Centro de Salud Valdezarza-Sur": "C.S. VALDEZARZA",
+}
 POPULATION_COLUMNS = [
     "ESPANOLESHOMBRES",
     "ESPANOLESMUJERES",
@@ -131,7 +154,9 @@ def _load_section_population(path: Path) -> pd.DataFrame:
 def load_health_centres(city: CityConfig, raw_dir: Path) -> gpd.GeoDataFrame:
     """Public primary care health centres.
 
-    Columns: facility_id, name, kind, capacity, geometry (metric CRS).
+    Columns: facility_id, name, kind, capacity, family_doctors, paediatricians,
+    nurses, geometry (metric CRS). Capacity is family doctors plus
+    paediatricians from the SERMAS staffing template (D17).
     """
     df = pd.read_csv(raw_dir / city.sources["health_centres"].file, sep=";", encoding="cp1252")
     # The "CentrosSalud" category also contains a few specialist centres;
@@ -140,15 +165,76 @@ def load_health_centres(city: CityConfig, raw_dir: Path) -> gpd.GeoDataFrame:
         "Centro de Salud", case=False, na=False
     )
     df = df[is_centre & df["LATITUD"].notna() & df["LONGITUD"].notna()]
+    # The same centre can appear twice (same name and address, one record
+    # without neighbourhood and geocoded elsewhere). Keep the complete one.
+    df = (
+        df.assign(_key=df["NOMBRE"].map(_normalize_name), _complete=df["BARRIO"].notna())
+        .sort_values("_complete", ascending=False, kind="stable")
+        .drop_duplicates(["_key", "NOMBRE-VIA", "NUM"])
+        .sort_index()
+    )
     centres = gpd.GeoDataFrame(
         {
             "facility_id": df["PK"].astype(str),
             "name": df["NOMBRE"].str.strip(),
             "kind": "health_centre",
-            # No capacity data yet (open question 2 in docs/metodologia.md).
-            "capacity": 1.0,
         },
         geometry=gpd.points_from_xy(df["LONGITUD"], df["LATITUD"]),
         crs="EPSG:4326",
     ).to_crs(city.metric_crs)
-    return centres.drop_duplicates("facility_id").reset_index(drop=True)
+    centres = centres.drop_duplicates("facility_id").reset_index(drop=True)
+
+    staffing = _load_staffing(raw_dir / city.sources["health_centre_staffing"].file)
+    centres["staffing_key"] = centres["name"].map(
+        lambda n: _normalize_name(STAFFING_NAME_ALIASES.get(n, n))
+    )
+    centres = centres.merge(
+        staffing, left_on="staffing_key", right_index=True, how="left", validate="one_to_one"
+    )
+    missing = centres.loc[centres["family_doctors"].isna(), "name"].tolist()
+    if missing:
+        raise ValueError(f"Health centres not found in the staffing template: {missing}")
+    centres[["family_doctors", "paediatricians", "nurses"]] = centres[
+        ["family_doctors", "paediatricians", "nurses"]
+    ].astype(int)
+    centres["capacity"] = (centres["family_doctors"] + centres["paediatricians"]).astype(float)
+    columns = ["facility_id", "name", "kind", "capacity", "family_doctors", "paediatricians"]
+    return centres[[*columns, "nurses", "geometry"]]
+
+
+def _load_staffing(path: Path) -> pd.DataFrame:
+    """Staffed positions per health centre from the SERMAS staffing template PDF,
+    indexed by normalized centre name."""
+    rows = []
+    with pdfplumber.open(path) as pdf:
+        for page in pdf.pages:
+            if STAFFING_TABLE_MARKER not in (page.extract_text() or ""):
+                continue
+            for table in page.extract_tables():
+                rows.extend(table)
+    return parse_staffing_rows(rows)
+
+
+def parse_staffing_rows(rows: list[list[str | None]]) -> pd.DataFrame:
+    """Turn the raw table rows into one row per centre.
+
+    Each centre row is [area, "C.S. <NAME>", <one cell per STAFFING_COLUMNS>].
+    Header rows are skipped; empty cells mean no positions (0).
+    """
+    centres = [r for r in rows if r and len(r) > 1 and str(r[1] or "").startswith("C.S.")]
+    width = 2 + len(STAFFING_COLUMNS)
+    if any(len(r) != width for r in centres):
+        raise ValueError(f"Unexpected staffing table layout: expected {width} columns")
+    df = pd.DataFrame([r[1:] for r in centres], columns=["name", *STAFFING_COLUMNS])
+    counts = df[STAFFING_COLUMNS].replace({"": None}).apply(pd.to_numeric).fillna(0).astype(int)
+    result = counts.set_index(df["name"].map(_normalize_name))
+    if result.index.duplicated().any():
+        raise ValueError("Duplicated centre names in the staffing template")
+    return result
+
+
+def _normalize_name(name: str) -> str:
+    """Lower case, no accents, no "Centro de Salud"/"C.S." prefix, letters and digits only."""
+    name = unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode()
+    name = re.sub(r"^(c\.s\.|centro de salud)\s*", "", name)
+    return re.sub(r"[^a-z0-9]", "", name)

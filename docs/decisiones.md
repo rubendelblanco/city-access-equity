@@ -160,7 +160,7 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Estado:** provisional
 - **Decisión:**
   - **Fuente de los centros:** dataset municipal «Sedes. Centros de atención médica» (130 centros de salud), a falta de una fuente del SERMAS. Ver `datos.md`.
-  - **Capacidad:** $S_j = 1$ para todos los centros, porque no hay datos de capacidad.
+  - **Capacidad:** $S_j = 1$ para todos los centros, porque no hay datos de capacidad. *Sustituido por [D17](#d17): plazas de medicina de familia y pediatría.*
   - **Punto de demanda:** el centroide de cada barrio, o un punto interior cuando el centroide cae fuera del polígono. *Sustituido por [D15](#d15): centroides de secciones censales.*
   - **Distancia:** a pie por la red de OpenStreetMap (grafo no dirigido), más la distancia en línea recta desde cada punto a su nodo más cercano. La red cubre el municipio más un margen de 2 km.
   - **Umbrales y decaimiento:** se calculan $d_0 \in \{1000, 1500, 2000\}$ m con decaimiento binario y gaussiano. Por defecto se muestra gaussiano con 1500 m (unos 20 minutos andando). El análisis de sensibilidad lo hace la propia interfaz.
@@ -197,3 +197,19 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - Implementarlo a mano mantiene la fórmula a la vista, como el resto de modelos, y son pocas líneas.
 - **Alternativas descartadas:** $k$ vecinos más próximos, pesos por distancia inversa (introducen otro parámetro sin justificación clara), `esda` (dependencia pesada para dos estadísticos).
 - **Pendiente:** corrección FDR, y comprobar si el resultado cambia con contigüidad *rook* o con $k$ vecinos (análisis de sensibilidad).
+
+<a id="d17"></a>
+
+## D17 · Capacidad de los centros de salud: plazas de medicina de familia y pediatría
+- **Fecha:** 2026-11-22
+- **Estado:** provisional
+- **Decisión:** $S_j$ es la suma de plazas de medicina de familia y de pediatría de cada centro, según la plantilla orgánica de personal estatutario de Atención Primaria del SERMAS (`metodologia.md`, sección 1.5). La enfermería se guarda aparte. Las consultas y la población asignada del Observatorio de Resultados se usarán para validar, no como capacidad.
+- **Motivo:**
+  - Con $S_j = 1$, un centro con 6 médicos cuenta igual que uno con 30; la plantilla corrige esa debilidad del modelo (pregunta abierta 2).
+  - Es la capacidad *prevista* por la administración, independiente de la demanda. La actividad (consultas) depende de la propia demanda y mezclaría causa y efecto.
+  - Se cruza bien con los centros municipales: 124 de 129 por nombre y los otros 5 con una tabla de equivalencias.
+- **Supuesto:** las plazas dotadas se tratan como ocupadas. En la ciudad de Madrid las vacantes deberían ser pocas; son más frecuentes en municipios pequeños y zonas rurales.
+- **Alternativas descartadas:**
+  - Actividad (consultas ÷ presión asistencial): depende de la demanda.
+  - Solo medicina de familia: deja fuera la atención infantil.
+  - Separar adultos y niños en dos índices: más preciso, pero duplica el análisis. Queda como mejora.

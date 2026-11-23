@@ -7,7 +7,7 @@
     type GeoJSONSource,
   } from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import type { Centres, Cluster, Layer, SectionProperties, Sections, ZoneProperties, Zones } from './data'
+  import type { CentreProperties, Centres, Cluster, Layer, SectionProperties, Sections, ZoneProperties, Zones } from './data'
   import {
     densityOpacityExpression,
     fillColourExpression,
@@ -119,15 +119,23 @@
         .setHTML(
           `${title}<br>` +
             `Población: ${formatInteger.format(p.population)} (${formatInteger.format(p.density)} hab./km²)<br>` +
-            `Accesibilidad: ${formatNumber.format(Number(p[indicator as `access_${string}`]))} centros / 10 000 hab.<br>` +
+            `Accesibilidad: ${formatNumber.format(Number(p[indicator as `access_${string}`]))} médicos / 10 000 hab.<br>` +
             (isSection ? `Centro más cercano: ${distance}` : `Distancia media al centro más cercano: ${distance}`) +
             `<br>Agrupación LISA: ${CLUSTER_LABELS[p[`lisa_${indicator}` as `lisa_${string}`]] ?? '—'}`,
         )
         .addTo(m)
     })
     m.on('click', 'centres', (e) => {
-      const name = e.features?.[0]?.properties?.name
-      if (name) new Popup().setLngLat(e.lngLat).setText(name).addTo(m)
+      const c = e.features?.[0]?.properties as CentreProperties | undefined
+      if (!c) return
+      new Popup()
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<strong>${c.name}</strong><br>` +
+            `Medicina de familia: ${c.family_doctors} · Pediatría: ${c.paediatricians}<br>` +
+            `Enfermería: ${c.nurses}`,
+        )
+        .addTo(m)
     })
     for (const layer of ['zones-fill', 'centres']) {
       m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))

@@ -19,7 +19,7 @@
 </script>
 
 <div class="legend">
-  <p class="title">Centros por 10 000 hab.</p>
+  <p class="title">Médicos por 10 000 hab.</p>
   <ul>
     <li><span class="swatch" style:background={NO_ACCESS_COLOUR}></span> Sin centro a su alcance</li>
     {#each rows as row (row.colour)}

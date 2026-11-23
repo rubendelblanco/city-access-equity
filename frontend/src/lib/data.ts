@@ -36,7 +36,11 @@ export interface CentreProperties {
   facility_id: string
   name: string
   kind: string
+  // Family doctors + paediatricians (D17)
   capacity: number
+  family_doctors: number
+  paediatricians: number
+  nurses: number
 }
 
 export interface Summary {

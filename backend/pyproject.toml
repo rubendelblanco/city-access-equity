@@ -13,6 +13,7 @@ dependencies = [
     "geopandas>=1.2.0",
     "networkx>=3.7",
     "osmnx>=2.2.0",
+    "pdfplumber>=0.11.11",
     "pulp>=4.3.1",
     "pyarrow>=26.0.1",
     "scipy>=1.18.1",

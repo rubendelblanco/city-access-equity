@@ -32,3 +32,9 @@ file = "section_population.csv"
 # Ayuntamiento de Madrid, "Sedes. Centros de atención médica" (datos.madrid.es 212769)
 url = "https://datos.madrid.es/dataset/212769-0-atencion-medica/resource/212769-0-atencion-medica-csv/download/212769-0-atencion-medica.csv"
 file = "medical_centres.csv"
+
+[sources.health_centre_staffing]
+# SERMAS, primary care staffing template (plantilla orgánica de personal estatutario).
+# The URL carries the publication month and changes with each update (docs/datos.md).
+url = "https://www.comunidad.madrid/docs/2026-06/rrhh-plantillas_organicas-estatutarios-at-primariar.pdf"
+file = "primary_care_staffing.pdf"

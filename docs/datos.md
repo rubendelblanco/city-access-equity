@@ -87,7 +87,7 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 
 ### Centros de salud
 - **Estado:** en uso
-- **Qué contiene:** 130 centros de salud de atención primaria del municipio, con coordenadas
+- **Qué contiene:** 129 centros de salud de atención primaria del municipio, con coordenadas
 - **Proveedor:** Ayuntamiento de Madrid, «Sedes. Centros de atención médica» (datos.madrid.es: `212769-0-atencion-medica`). Recoge centros de varios tipos, públicos y privados.
 - **URL exacta del dataset:** https://datos.madrid.es/dataset/212769-0-atencion-medica/resource/212769-0-atencion-medica-csv/download/212769-0-atencion-medica.csv
 - **Formato:** CSV separado por `;`, codificación cp1252 (aunque el servidor dice UTF-8). También hay JSON en UTF-8.
@@ -95,11 +95,43 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Licencia:** CC BY 4.0
 - **Fecha de descarga / versión:** ver el manifest (la ficha se actualiza casi a diario)
 - **Script:** `sources/madrid.py` (`load_health_centres`)
-- **Filtro aplicado:** `TIPO` termina en `/CentrosSalud` **y** el nombre contiene «Centro de Salud». La categoría incluye además un centro de especialidades (Vicente Soldevilla), que se descarta. Resultado: 130 de 131.
+- **Filtro aplicado:** `TIPO` termina en `/CentrosSalud` **y** el nombre contiene «Centro de Salud». La categoría incluye además un centro de especialidades (Vicente Soldevilla), que se descarta. Además se elimina un duplicado (ver abajo). Resultado: 129 de 131.
 - **Problemas conocidos / limitaciones:**
   - Es un dataset **municipal**, no del SERMAS (Comunidad de Madrid), que es quien gestiona los centros. Falta contrastarlo con una fuente oficial del SERMAS.
-  - **No trae capacidad** (profesionales, consultas) ni **zona básica de salud**, así que de momento $S_j = 1$ (pregunta abierta 2).
+  - **No trae capacidad** (profesionales, consultas) ni **zona básica de salud**. La capacidad se toma de la plantilla orgánica del SERMAS (ficha siguiente, [D17](decisiones.md#d17)).
   - **Solo cubre el municipio:** no aparecen los centros de municipios limítrofes (efecto borde, pregunta abierta 5).
+  - **Registros duplicados:** el centro de Ventura Rodríguez aparece dos veces con la misma dirección; el segundo registro no tiene barrio y está geolocalizado a unos 9 km. Se eliminan los duplicados por nombre normalizado y dirección, quedándose con el registro que tiene barrio.
+
+### Plantilla orgánica de Atención Primaria (SERMAS)
+- **Estado:** en uso
+- **Qué contiene:** plazas de personal estatutario por centro de salud de toda la Comunidad de Madrid (267 centros): medicina de familia, pediatría, enfermería, enfermería familiar y comunitaria, auxiliares administrativos, técnicos en cuidados auxiliares de enfermería y celadores.
+- **Proveedor:** Comunidad de Madrid, Dirección General de Recursos Humanos del SERMAS, página «Plantillas orgánicas de los centros sanitarios del Servicio Madrileño de Salud» (https://www.comunidad.madrid/salud/plantillas-organicas-centros-sanitarios-servicio-madrileno-salud).
+- **URL exacta del dataset:** https://www.comunidad.madrid/docs/2026-06/rrhh-plantillas_organicas-estatutarios-at-primariar.pdf
+- **Formato:** PDF de 15 páginas. La tabla por centro (Anexo I, «Plazas estatutarias en centro de salud») está en las páginas 4 a 9; se extrae con `pdfplumber`, que respeta las celdas vacías.
+- **Licencia:** pendiente de verificar. Es información publicada por transparencia (Ley 9/2015 de la Comunidad de Madrid).
+- **Fecha de descarga / versión:** ver el manifest. Fecha de efectos del documento: 15/10/2026.
+- **Granularidad / cobertura:** centro de salud; toda la Comunidad de Madrid.
+- **Script:** `sources/madrid.py` (`_load_staffing`)
+- **Problemas conocidos:**
+  - La URL lleva la fecha de publicación (`/docs/2026-06/`) y cambia con cada actualización. La página enlaza además un parámetro `VersionId`, que no hace falta.
+  - Son **plazas dotadas, no ocupadas** (supuesto en [D17](decisiones.md#d17)).
+  - Los nombres van en mayúsculas y sin tildes, y no tienen coordenadas. Se cruzan con los centros municipales por nombre normalizado: 124 de 129 coinciden y los otros 5 se resuelven con una tabla de equivalencias en el adaptador (por ejemplo, «Arroyo Medialegua» → «ARROYO DE LA MEDIA LEGUA», «Nuestra Señora de Fátima» → «NTRA. SRA. DE FATIMA»).
+  - Algunos centros no tienen plazas de pediatría (celda vacía, que se toma como 0).
+- **Notas:** los totales de la comunidad (4 267 médicos de familia, 1 030 pediatras) son mayores que la suma por centros porque incluyen puestos fuera de los centros (apoyo, atención domiciliaria).
+
+### Observatorio de Resultados de Atención Primaria (SERMAS)
+- **Estado:** verificada (para validación; todavía no se usa)
+- **Qué contiene:** indicadores anuales por centro de salud (269 centros, 2014–2025):
+  - población asignada por tramos de edad;
+  - consultas anuales y presión asistencial ajustada (consultas por profesional y día efectivo), separadas en medicina de familia, pediatría y enfermería;
+  - indicadores de calidad, eficiencia y satisfacción.
+- **Proveedor:** Servicio Madrileño de Salud, Observatorio de Resultados (https://observatorioresultados.sanidadmadrid.org/AtencionPrimariaLista.aspx)
+- **URL exacta del dataset:** https://observatorioresultados.sanidadmadrid.org/Descargas/resultados_ap_2025.csv (un fichero por año)
+- **Formato:** CSV separado por `;`, codificación cp1252, en formato largo (apartado, indicador, centro, resultado del año, valor de la Comunidad). Los números usan punto de miles y coma decimal.
+- **Licencia:** pendiente de verificar.
+- **Granularidad / cobertura:** centro de salud; toda la Comunidad de Madrid.
+- **Usos previstos ([D17](decisiones.md#d17)):** validar el modelo comparando la población asignada de cada centro con la demanda que le atribuye el 2SFCA, y estimar la actividad ejercida (consultas ÷ presión asistencial).
+- **Problemas conocidos:** nombres con el prefijo «C.S.» y variantes respecto al fichero municipal; 123 de 129 coinciden directamente. El centro de Butarque no aparece.
 
 ### Hospitales
 - **Estado:** candidata (pregunta abierta 8 en `metodologia.md`)

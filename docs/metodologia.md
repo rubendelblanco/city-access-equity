@@ -15,7 +15,7 @@ Este documento sirve también como borrador del capítulo de metodología de la 
 | $i \in I$ | zonas de demanda (barrios o secciones censales) |
 | $j \in J$ | puntos de oferta (centros de salud, bibliotecas…) |
 | $P_i$ | población (o demanda ponderada) de la zona $i$ |
-| $S_j$ | capacidad de la oferta $j$ (1 si no hay dato de capacidad) |
+| $S_j$ | capacidad de la oferta $j$ (sección 1.5; 1 si no hay dato de capacidad) |
 | $d_{ij}$ | distancia o tiempo por la red viaria entre $i$ y $j$ |
 | $d_0$ | umbral de captación (distancia o tiempo máximo razonable) |
 | $W(d)$ | función de decaimiento con la distancia, $W(d) \in [0,1]$ |
@@ -68,6 +68,21 @@ $$A_b = \frac{\sum_{i \in I_b} P_i A_i}{P_b}, \qquad P_b = \sum_{i \in I_b} P_i$
 Con esta definición la conservación (sección 1.3) también se cumple por barrios, porque $\sum_b P_b A_b = \sum_i P_i A_i = \sum_j S_j$.
 
 La población «sin acceso» se cuenta por secciones: la de las secciones con $A_i = 0$. El índice de Gini (sección 2.1) se calcula en los dos niveles, y no tiene por qué coincidir: depende de la unidad elegida (el llamado problema de la unidad espacial modificable, MAUP). La sección censal es el nivel de referencia; el barrio sirve para presentar y comparar resultados.
+
+
+### 1.5 Capacidad de la oferta
+
+Para los centros de salud, la capacidad es el **número de plazas de medicina de familia y de pediatría** de la plantilla orgánica del SERMAS ([D17](decisiones.md#d17)):
+
+$$S_j = M_j + Q_j$$
+
+donde $M_j$ son las plazas de medicina de familia y $Q_j$ las de pediatría del centro $j$. Con esta definición, $A_i$ pasa a medirse en **médicos por cada 10 000 habitantes** en lugar de centros.
+
+- **Plazas dotadas, no ocupadas.** La plantilla recoge los puestos previstos, no los cubiertos. Se supone que en la ciudad de Madrid las vacantes son pocas, porque se concentran más en municipios pequeños y zonas rurales.
+- **Enfermería** no entra en $S_j$: se guarda aparte por si se quiere un indicador propio.
+- **Adultos y niños.** Médicos de familia y pediatras atienden a poblaciones distintas, pero aquí se suman frente a la población total. Separarlos (pediatras frente a menores de 14 años, médicos de familia frente al resto) daría dos índices más precisos; queda como mejora.
+- **Escala.** Multiplicar todas las $S_j$ por una constante multiplica todas las $A_i$ por esa constante. Por eso el Gini y el I de Moran solo cambian por las diferencias *relativas* de tamaño entre centros, no por las unidades.
+- **Actividad como validación, no como capacidad.** El Observatorio de Resultados del SERMAS publica consultas y presión asistencial por centro. Con ellas se puede estimar la actividad realmente ejercida (consultas ÷ presión = profesionales-día efectivos). No se usa como $S_j$ porque depende de la propia demanda: un centro con más pacientes hace más consultas. Sí sirve para contrastar el modelo, igual que la **población asignada** de cada centro, que se puede comparar con la demanda que le atribuye el 2SFCA ($\sum_k P_k W(d_{kj})$).
 
 ---
 
@@ -174,7 +189,25 @@ Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gin
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
 
-### Con secciones censales (2026-11-21, [D15](decisiones.md#d15))
+### Con capacidad real (2026-11-22, [D17](decisiones.md#d17))
+
+129 centros con 2 366 médicos (medicina de familia y pediatría; entre 3 y 43 por centro, mediana 17). $A_i$ se mide en médicos por cada 10 000 habitantes.
+
+| Indicador | Gini por sección | Gini por barrio | I de Moran por sección | I de Moran por barrio | Población sin acceso |
+|---|---|---|---|---|---|
+| Gaussiano, 1000 m | 0,487 | 0,207 | 0,547 | −0,125 ($p = 0{,}01$) | 20,9 % |
+| Gaussiano, 1500 m | 0,293 | 0,160 | 0,680 | −0,035 ($p = 0{,}29$) | 7,6 % |
+| Gaussiano, 2000 m | 0,200 | 0,133 | 0,726 | 0,041 ($p = 0{,}15$) | 5,0 % |
+| Binario, 1500 m | 0,255 | 0,145 | 0,574 | 0,047 ($p = 0{,}14$) | 7,6 % |
+
+- **Cambia el orden de las zonas, no solo la escala.** La correlación de rangos (Spearman) con los resultados de $S_j = 1$ es 0,78 por sección y 0,67 por barrio. Los centros grandes ganan peso, y los barrios servidos por centros pequeños bajan.
+- **Desaparece el atípico de El Pardo.** Su centro tiene solo 3 médicos, así que su sección ya no es extrema: ninguna zona concentra más del 1,3 % de $\sum_i z_i^2$ por sección (antes, el 42 %) ni del 6,6 % por barrio (antes, el 70 %). El I de Moran por sección sube a 0,68 y por barrio deja de ser significativamente negativo. Casi todo el problema de la pregunta abierta 9 venía de suponer $S_j = 1$.
+- **La conservación se sigue cumpliendo:** se reparten los 2 366 médicos con los tres umbrales.
+- **La población sin acceso no cambia**, como era de esperar: depende de la distancia, no de la capacidad.
+- **Salamanca empeora en términos relativos:** su acceso mediano por sección (5,8 médicos por 10 000 habitantes) queda por debajo del de la ciudad (6,9), y las secciones bajo-bajo pasan de 13 a 26 de 124. La explicación de la capacidad (ver el hallazgo de Salamanca más abajo) no se confirma: sus centros no son especialmente grandes para la población que atienden. Gana peso la de la demanda real (seguro privado), que habrá que contrastar con la renta y con la población asignada del Observatorio.
+- **Centro duplicado corregido.** El fichero municipal traía dos veces el centro de Ventura Rodríguez (misma dirección), y uno de los registros, sin barrio, estaba geolocalizado a 9 km. Hasta ahora contaba como dos centros (130); ahora son 129. Los resultados anteriores de este documento lo incluyen.
+
+### Con secciones censales y $S_j = 1$ (2026-11-21, [D15](decisiones.md#d15))
 
 Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 centros.
 
@@ -196,7 +229,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
   - **Validación:** el I global y la matriz de pesos coinciden exactamente con PySAL (`esda` y `libpysal`). El I local de `esda` difiere en un factor $(n-1)/n$, porque usa la varianza muestral; aquí se sigue la fórmula de Anselin con $m_2 = \frac{1}{n}\sum_i z_i^2$. Las clasificaciones coinciden en el 97,7 % de las zonas; la diferencia se debe a que las permutaciones aleatorias son distintas.
 - **Salamanca: barrios de renta alta con secciones de acceso bajo.** Llama la atención que salgan bolsas bajo-bajo en el distrito de Salamanca, pero son pocas: 13 de sus 124 secciones. En conjunto, el distrito tiene un acceso mediano algo superior al de la ciudad (0,41 frente a 0,39) y el centro más cercano a la misma distancia (unos 660 m). Las secciones bajas se explican por tres limitaciones del modelo, que conviene discutir en la memoria:
   - **Densidad:** unos 27 000 hab./km², casi cinco veces la media de la ciudad. El 2SFCA mide la oferta por habitante que compite por ella, no la cercanía, así que un centro cercano pero muy compartido da un valor bajo.
-  - **Capacidad:** con $S_j = 1$, los centros grandes de las zonas densas cuentan igual que los pequeños (pregunta abierta 2).
+  - **Capacidad:** con $S_j = 1$, los centros grandes de las zonas densas cuentan igual que los pequeños (pregunta abierta 2). *Con la capacidad real no se confirma: ver «Con capacidad real».*
   - **Demanda real:** el modelo supone que toda la población usa la sanidad pública. En zonas de renta alta, el uso de seguros privados reduce la demanda efectiva, así que el acceso real probablemente es mejor de lo que indica el índice. El cruce con la renta (sección 2.3) permitiría contrastarlo.
 - **Error corregido en las distancias.** Cuando dos calles unían los mismos dos nodos de la red, sus longitudes se sumaban en lugar de tomar la más corta. Afectaba poco: en las distancias entre barrios y centros, la mediana cambia un 0,03 %, el percentil 95 un 1,4 % y el peor caso un 19 %. Hay un test que lo cubre.
 
@@ -215,7 +248,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 ## Preguntas abiertas
 
 1. **Asignación administrativa frente a libre elección.** En Madrid, cada residente tiene asignado un centro de salud según su *zona básica de salud*. El 2SFCA supone que la población puede ir a cualquier centro dentro del umbral. Hay que decidir si se modela el acceso «potencial» (2SFCA), el «real» (por asignación) o los dos y se comparan; compararlos podría ser una aportación interesante.
-2. **Capacidad $S_j$:** ¿hay datos de profesionales o consultas por centro, o se toma $S_j = 1$?
+2. ~~**Capacidad $S_j$:** ¿hay datos de profesionales o consultas por centro, o se toma $S_j = 1$?~~ **Resuelta:** plazas de medicina de familia y pediatría de la plantilla orgánica (sección 1.5 y [D17](decisiones.md#d17)).
 3. **Umbral $d_0$:** ¿qué distancia o tiempo (a pie o en transporte público)? Habrá que justificarlo con bibliografía o normativa y hacer un análisis de sensibilidad.
 4. ~~**Punto representativo de la zona:** ¿centroide geométrico o ponderado por población?~~ **Resuelta:** demanda en secciones censales y agregación a barrio (sección 1.4 y [D15](decisiones.md#d15)).
 5. **Efecto borde:** los residentes de la periferia pueden usar recursos de municipios vecinos. ¿Se incluyen los recursos cercanos fuera del término municipal?
@@ -228,7 +261,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
    - **Asignación por área:** cada zona tiene un hospital de referencia, así que la pregunta 1 (acceso potencial frente a real) pesa todavía más.
 
    Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
-9. **Valores atípicos en el I de Moran.** El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal.
+9. **Valores atípicos en el I de Moran.** El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal. *Con la capacidad real ([D17](decisiones.md#d17)) el atípico de El Pardo desaparece y ninguna zona pesa más del 6,6 %, así que la pregunta pierde urgencia, aunque conviene mantener el análisis de robustez.*
 
 ---
 
