@@ -114,6 +114,13 @@
         <dd>
           {s.moran.sections[indicator]?.i.toFixed(3)} por sección · {s.moran.zones[indicator]?.i.toFixed(3)} por barrio
           <small>(p ≤ {Math.max(s.moran.sections[indicator]?.p_value, s.moran.zones[indicator]?.p_value).toFixed(3)})</small>
+          <br />
+          <small>
+            Robustez, sobre log(1 + A): {s.moran.sections[indicator]?.log.i.toFixed(3)} por sección ·
+            {s.moran.zones[indicator]?.log.i.toFixed(3)} por barrio. La zona más influyente aporta el
+            {formatPercent.format(s.moran.sections[indicator]?.max_influence)} (sección) y el
+            {formatPercent.format(s.moran.zones[indicator]?.max_influence)} (barrio) de la varianza.
+          </small>
         </dd>
         <dt>Población sin centro a su alcance</dt>
         <dd>

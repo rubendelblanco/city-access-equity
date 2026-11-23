@@ -43,6 +43,15 @@ export interface CentreProperties {
   nurses: number
 }
 
+export interface MoranSummary {
+  i: number
+  expected: number
+  p_value: number
+  // Robustness (D18): Moran on log(1 + A) and the largest share of one zone in sum z^2
+  log: { i: number; p_value: number }
+  max_influence: number
+}
+
 export interface Summary {
   city: string
   resource: string
@@ -61,7 +70,7 @@ export interface Summary {
   // sum_i P_i A_i: equals total_capacity when no supply is lost
   supply_reached: Record<string, number>
   total_capacity: number
-  moran: Record<Unit, Record<string, { i: number; expected: number; p_value: number }>>
+  moran: Record<Unit, Record<string, MoranSummary>>
   lisa_clusters: Record<Unit, Record<string, Partial<Record<Cluster, number>>>>
 }
 

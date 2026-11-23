@@ -24,7 +24,12 @@ import pandas as pd
 from city_resources import network, paths
 from city_resources.cities import load_city
 from city_resources.models.accessibility import DECAYS, aggregate_to_zones, two_step_fca
-from city_resources.models.autocorrelation import local_moran, moran, row_standardize
+from city_resources.models.autocorrelation import (
+    local_moran,
+    max_influence,
+    moran,
+    row_standardize,
+)
 from city_resources.models.inequality import weighted_gini
 from city_resources.sources import get_adapter
 from city_resources.spatial_weights import queen_contiguity
@@ -172,16 +177,26 @@ def _zone_accessibility(zones, by_section: gpd.GeoDataFrame) -> gpd.GeoDataFrame
 
 def _autocorrelation(units: gpd.GeoDataFrame) -> dict:
     """Global Moran's I per indicator, and a LISA cluster column `lisa_<indicator>`
-    added to `units` in place (section 2.2, D16)."""
+    added to `units` in place (section 2.2, D16).
+
+    Also the robustness checks of D18: Moran's I on log(1 + A) and the largest
+    share of a single zone in sum_i z_i^2.
+    """
     weights = row_standardize(queen_contiguity(units.geometry))
     rng = np.random.default_rng(AUTOCORRELATION_SEED)
+    # Separate generator, so that adding the robustness checks does not change
+    # the permutations (and p-values) of the main results.
+    robustness_rng = np.random.default_rng(AUTOCORRELATION_SEED)
     result = {}
     for column in _indicators(units):
         global_i = moran(units[column], weights, rng=rng)
+        log_i = moran(np.log1p(units[column]), weights, rng=robustness_rng)
         result[column] = {
             "i": round(global_i.i, 4),
             "expected": round(global_i.expected, 5),
             "p_value": global_i.p_value,
+            "log": {"i": round(log_i.i, 4), "p_value": log_i.p_value},
+            "max_influence": round(max_influence(units[column]), 4),
         }
         units[f"lisa_{column}"] = local_moran(units[column], weights, rng=rng).cluster
     return result

@@ -125,6 +125,17 @@ def local_moran(
     return LocalMoranResult(local_i=local_i, lag=lag, p_value=p_value, cluster=cluster.astype(str))
 
 
+def max_influence(values: ArrayLike) -> float:
+    """Largest share of a single zone in sum_i z_i^2 (robustness, section 2.2).
+
+    A large share means that one zone alone can move Moran's I.
+    """
+    a = np.asarray(values, dtype=np.float64)
+    z2 = (a - a.mean()) ** 2
+    total = z2.sum()
+    return float(z2.max() / total) if total > 0 else np.nan
+
+
 def _prepare(values: ArrayLike, weights: sparray) -> tuple[NDArray[np.float64], csr_array]:
     a = np.asarray(values, dtype=np.float64)
     w = csr_array(weights, dtype=np.float64)

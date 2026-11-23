@@ -9,6 +9,7 @@ from city_resources.models.autocorrelation import (
     LOW_LOW,
     NOT_SIGNIFICANT,
     local_moran,
+    max_influence,
     moran,
     row_standardize,
 )
@@ -112,3 +113,23 @@ def test_queen_contiguity_counts_corner_neighbours() -> None:
     np.testing.assert_array_equal(c, 1 - np.eye(4))
     far = gpd.GeoSeries([box(0, 0, 1, 1), box(5, 5, 6, 6)])
     assert queen_contiguity(far).nnz == 0
+
+
+def test_max_influence_hand_example() -> None:
+    # Mean 1, z = (-1, -1, -1, 3): sum z^2 = 12 and the last zone has 9 / 12.
+    assert max_influence([0, 0, 0, 4]) == pytest.approx(0.75)
+    assert np.isnan(max_influence([2, 2, 2]))
+
+
+def test_log_reduces_the_weight_of_an_outlier() -> None:
+    # Smooth blocks along a line (clear clustering), then one outlier inside
+    # the block of zeros, as El Pardo was among sections with no access.
+    values = np.repeat([1.0, 2.0, 3.0, 0.0], 5)
+    w = row_standardize(_line(20))
+    assert moran(values, w, rng=_rng()).i > 0.7
+
+    values[17] = 10.0
+    raw, logged = values, np.log1p(values)
+    assert moran(raw, w, rng=_rng()).i < 0
+    assert moran(logged, w, rng=_rng()).i > 0
+    assert max_influence(logged) < max_influence(raw) / 2

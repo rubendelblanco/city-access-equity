@@ -213,3 +213,17 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - Actividad (consultas ÷ presión asistencial): depende de la demanda.
   - Solo medicina de familia: deja fuera la atención infantil.
   - Separar adultos y niños en dos índices: más preciso, pero duplica el análisis. Queda como mejora.
+
+<a id="d18"></a>
+
+## D18 · Robustez del I de Moran: logaritmo e influencia máxima
+- **Fecha:** 2026-11-23
+- **Estado:** provisional
+- **Decisión:** el I de Moran sobre $A_i$ sigue siendo el resultado principal. Como análisis de robustez, se calcula también sobre $\ln(1 + A_i)$, con $A_i$ en médicos por cada 10 000 habitantes, y se informa de la mayor cuota de una zona en $\sum_i z_i^2$ (`metodologia.md`, sección 2.2). Responde en parte a la pregunta abierta 9.
+- **Motivo:**
+  - Con $S_j = 1$, una sola sección (El Pardo) aportaba el 42 % de $\sum_i z_i^2$ y hundía el I. Hace falta un diagnóstico que lo detecte y una versión del estadístico menos sensible a los atípicos.
+  - El logaritmo conserva la magnitud de las diferencias (los rangos la pierden) y admite zonas con acceso nulo gracias al $1 +$.
+- **Limitación:** $\ln(1 + A_i)$ depende de las unidades de $A_i$: con valores grandes se parece a $\ln A_i$ y comprime mucho; con valores pequeños se parece a $A_i$ y casi no comprime. Por eso se fijan las unidades del indicador.
+- **Alternativas descartadas por ahora:**
+  - Rangos: más robustos y sin dependencia de unidades, pero pierden la magnitud. Se pueden añadir como segunda comprobación.
+  - Excluir zonas aisladas con poca población: exige un criterio de exclusión que habría que justificar.

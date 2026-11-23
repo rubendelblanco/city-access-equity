@@ -130,6 +130,15 @@ Con pesos estandarizados por filas se cumple $\sum_i I_i = n \cdot I$, lo que si
 
 Las zonas con $p > \alpha$ quedan como no significativas. Con miles de contrastes simultáneos habrá falsos positivos (con $\alpha = 0{,}05$, del orden del 5 %); una corrección por comparaciones múltiples (Bonferroni o FDR) queda como mejora posible.
 
+**Análisis de robustez frente a valores atípicos** ([D18](decisiones.md#d18)). El I depende de $z_i^2$, así que una sola zona muy alejada de la media puede dominar el resultado (pregunta abierta 9). Para cada nivel e indicador se calculan además:
+
+- **Influencia máxima:** la mayor cuota de una zona en el denominador,
+  $$\max_i \frac{z_i^2}{\sum_k z_k^2}$$
+  Si es grande (por ejemplo, más del 10 %), esa zona sola puede mover el I y hay que mirarla.
+- **I de Moran sobre $\log(1 + A_i)$:** la misma fórmula y el mismo contraste por permutaciones, aplicados a $A_i' = \ln(1 + A_i)$ en lugar de $A_i$. El logaritmo comprime los valores altos y reduce el peso de los atípicos; el $1 +$ permite incluir las zonas con $A_i = 0$. La base del logaritmo no importa, porque cambiarla multiplica todos los $A_i'$ por una constante y el I no cambia. Las unidades de $A_i$ sí importan: el resultado depende de ellas, y se fijan en las del indicador (médicos por cada 10 000 habitantes, sección 1.5).
+
+El resultado principal sigue siendo el I sobre $A_i$. Si el I sobre $\log(1 + A_i)$ tiene el mismo signo y una magnitud parecida, la conclusión es robusta; si no, hay que explicar la discrepancia. LISA se calcula solo sobre $A_i$.
+
 ### 2.3 Relación con la renta
 
 Correlación (y, posiblemente, regresión espacial) entre $A_i$ y la renta media de la zona $i$.
@@ -202,6 +211,10 @@ Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven 
 
 - **Cambia el orden de las zonas, no solo la escala.** La correlación de rangos (Spearman) con los resultados de $S_j = 1$ es 0,78 por sección y 0,67 por barrio. Los centros grandes ganan peso, y los barrios servidos por centros pequeños bajan.
 - **Desaparece el atípico de El Pardo.** Su centro tiene solo 3 médicos, así que su sección ya no es extrema: ninguna zona concentra más del 1,3 % de $\sum_i z_i^2$ por sección (antes, el 42 %) ni del 6,6 % por barrio (antes, el 70 %). El I de Moran por sección sube a 0,68 y por barrio deja de ser significativamente negativo. Casi todo el problema de la pregunta abierta 9 venía de suponer $S_j = 1$.
+- **Robustez del I de Moran ([D18](decisiones.md#d18)), sobre $\ln(1 + A_i)$:**
+  - **Por sección, robusto.** Con los seis indicadores el I sobre el logaritmo es parecido al principal y algo mayor (gaussiano con 1500 m: 0,688 frente a 0,680; en general, entre 0,54 y 0,74 frente a entre 0,50 y 0,73), siempre con $p = 0{,}001$. La influencia máxima no pasa del 6,3 %. La agrupación por sección es un resultado sólido.
+  - **Por barrio, no hay autocorrelación.** Los dos únicos I significativos, negativos y con umbral de 1000 m (gaussiano: $-0{,}125$, $p = 0{,}01$; binario: $-0{,}084$, $p = 0{,}048$), dejan de serlo sobre el logaritmo ($p = 0{,}10$ y $p = 0{,}39$). No deben presentarse como hallazgo: con 131 barrios y una zona que aporta hasta el 8,7 % de la varianza, dependen de unos pocos valores extremos.
+  - **Limitación del logaritmo**, vista en los tests: atenúa un atípico moderado, pero no uno enorme. Si una zona vale cien veces más que las demás, sigue dominando después del logaritmo. Por eso se acompaña de la influencia máxima, que avisa en cualquier caso.
 - **La conservación se sigue cumpliendo:** se reparten los 2 366 médicos con los tres umbrales.
 - **La población sin acceso no cambia**, como era de esperar: depende de la distancia, no de la capacidad.
 - **Salamanca empeora en términos relativos:** su acceso mediano por sección (5,8 médicos por 10 000 habitantes) queda por debajo del de la ciudad (6,9), y las secciones bajo-bajo pasan de 13 a 26 de 124. La explicación de la capacidad (ver el hallazgo de Salamanca más abajo) no se confirma: sus centros no son especialmente grandes para la población que atienden. Gana peso la de la demanda real (seguro privado), que habrá que contrastar con la renta y con la población asignada del Observatorio.
@@ -261,7 +274,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
    - **Asignación por área:** cada zona tiene un hospital de referencia, así que la pregunta 1 (acceso potencial frente a real) pesa todavía más.
 
    Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
-9. **Valores atípicos en el I de Moran.** El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal. *Con la capacidad real ([D17](decisiones.md#d17)) el atípico de El Pardo desaparece y ninguna zona pesa más del 6,6 %, así que la pregunta pierde urgencia, aunque conviene mantener el análisis de robustez.*
+9. **Valores atípicos en el I de Moran** (en parte resuelta: [D18](decisiones.md#d18)). El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal. *Con la capacidad real ([D17](decisiones.md#d17)) el atípico de El Pardo desaparece y ninguna zona pesa más del 6,6 %, así que la pregunta pierde urgencia. El análisis de robustez sobre $\log(1 + A_i)$ y la influencia máxima ya se calculan (sección 2.2); quedan los rangos y decidir qué se presenta en la memoria.*
 
 ---
 
