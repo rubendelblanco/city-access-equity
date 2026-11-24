@@ -241,10 +241,23 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Qué contiene:** grafo de calles y caminos transitables a pie (`network_type="walk"` de osmnx)
 - **Proveedor:** OpenStreetMap, descargado con osmnx desde la Overpass API
 - **Licencia:** ODbL (obliga a atribuir: «© colaboradores de OpenStreetMap»)
-- **Fecha de descarga / versión:** ver el manifest (`osm_walk_7000m.graphml`, con la versión de osmnx). La red cambia de una descarga a otra: entre dos descargas con cinco días de diferencia, algunas secciones variaron hasta 0,8 médicos por 10 000 habitantes (`metodologia.md`, hallazgos del efecto borde)
+- **Fecha de descarga / versión:** ver el manifest (`osm_walk_7000m.graphml`, con la versión de osmnx). La red cambia de una descarga a otra: entre dos descargas con cinco días de diferencia, algunas secciones variaron hasta 0,8 médicos por 10 000 habitantes (`metodologia.md`, hallazgos del efecto borde; causa en «Problemas conocidos»)
 - **Cobertura:** término municipal más un margen de 7 km, para cubrir los centros y las secciones de fuera del municipio que entran en el cálculo ([D24](decisiones.md#d24)). Se guarda con el margen en el nombre (`osm_walk_7000m.graphml`), así que cambiar el margen obliga a descargarla de nuevo.
 - **Script:** `backend/src/city_resources/network.py`. Se guarda en caché como GraphML en `data/raw/madrid/`.
 - **Notas:** el grafo se trata como no dirigido, porque a pie las calles se recorren en ambos sentidos.
+- **Problemas conocidos:**
+  - **La red cambia con las ediciones de OpenStreetMap, aunque no cambien las calles.** Se compararon las distancias de las secciones a los centros de Madrid con la red del 19 de noviembre de 2026 y con la del 24:
+    - El 85 % son idénticas.
+    - De los 13 188 pares a menos de 2 km, 107 cambian más de 10 m, en 63 secciones.
+  - **Caso estudiado (sección 6039, Cuatro Caminos):** con la red nueva queda 784 m más lejos de todos los centros.
+    - El 20 de noviembre se editó la Calle de Orense (vía 421898220) para indicar que sus aceras están dibujadas aparte (`sidewalk:both=separate`).
+    - osmnx quita de la red peatonal las calles con esa etiqueta, para no duplicar el recorrido por la calzada y por la acera.
+    - Allí el paso de peatones (vía 428949465) estaba unido a la calzada y no a las aceras, así que quedó sin conexión.
+  - **No es un error del código, sino un mapa a medio editar.** Este tipo de cortes puede aparecer en cualquier descarga.
+  - **Cómo se trata:**
+    - La red se descarga una vez y se reutiliza mientras exista el fichero, que es lo que hace `network.load_walk_graph`. La fecha queda en el manifest.
+    - Para los resultados finales se usa una sola versión, sin volver a descargarla.
+    - Si se actualiza, se repite la comparación de distancias con la anterior antes de dar por buenos los resultados.
 
 ### Transporte público (opcional)
 - **Estado:** candidata
