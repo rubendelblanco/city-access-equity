@@ -1,6 +1,6 @@
 """Two-step floating catchment area (2SFCA) accessibility.
 
-Implements section 1 (1.1-1.4) of docs/metodologia.md. Pure functions on arrays:
+Implements section 1 (1.1-1.4 and 1.7) of docs/metodologia.md. Pure functions on arrays:
 no I/O, no geometry, no knowledge of the city.
 
 Notation (as in the methodology):
@@ -9,6 +9,7 @@ Notation (as in the methodology):
     d  (n, m) network distance between zone i and facility j
     d0        catchment threshold
     W(d)      distance-decay weight in [0, 1], zero beyond d0
+    G         selection weight of the 3SFCA, G_kj = W(d_kj) / sum_l W(d_kl)
 """
 
 from collections.abc import Callable
@@ -46,6 +47,8 @@ class AccessibilityResult:
     """A_i: supply available per unit of demand in each zone (n,)."""
     supply_ratio: NDArray[np.float64]
     """R_j: supply-to-demand ratio inside each facility's catchment (m,)."""
+    catchment_demand: NDArray[np.float64]
+    """D_j = sum_k P_k W(d_kj): demand seen by each facility (m,), section 1.6."""
 
 
 def two_step_fca(
@@ -63,6 +66,46 @@ def two_step_fca(
     A facility with no demand within its catchment gets R_j = 0 (its supply
     reaches nobody). Unreachable pairs can be given as `np.inf`.
     """
+    p, s, d = _validate(demand, supply, distances, d0)
+    w = decay(d, d0)  # (n, m)
+    catchment_demand = p @ w  # (m,) sum_k P_k W(d_kj)
+    ratio = np.divide(s, catchment_demand, out=np.zeros_like(s), where=catchment_demand > 0)
+    return AccessibilityResult(
+        accessibility=w @ ratio, supply_ratio=ratio, catchment_demand=catchment_demand
+    )
+
+
+def three_step_fca(
+    demand: ArrayLike,
+    supply: ArrayLike,
+    distances: ArrayLike,
+    d0: float,
+    decay: Decay = gaussian_decay,
+) -> AccessibilityResult:
+    """Compute 3SFCA accessibility (section 1.7, Wan, Zou and Sternberg 2012).
+
+    Step 0:  G_kj = W(d_kj) / sum_l W(d_kl)   (0 if zone k reaches no facility)
+    Step 1:  R_j = S_j / sum_k G_kj P_k W(d_kj)
+    Step 2:  A_i = sum_j G_ij R_j W(d_ij)
+
+    Each zone's population is split among the facilities it reaches instead of
+    being counted in full by each of them, as the 2SFCA does.
+    """
+    p, s, d = _validate(demand, supply, distances, d0)
+    w = decay(d, d0)  # (n, m)
+    reach = w.sum(axis=1, keepdims=True)  # (n, 1) sum_l W(d_kl)
+    g = np.divide(w, reach, out=np.zeros_like(w), where=reach > 0)
+    gw = g * w
+    catchment_demand = p @ gw  # (m,) sum_k G_kj P_k W(d_kj)
+    ratio = np.divide(s, catchment_demand, out=np.zeros_like(s), where=catchment_demand > 0)
+    return AccessibilityResult(
+        accessibility=gw @ ratio, supply_ratio=ratio, catchment_demand=catchment_demand
+    )
+
+
+def _validate(
+    demand: ArrayLike, supply: ArrayLike, distances: ArrayLike, d0: float
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     p = np.asarray(demand, dtype=np.float64)
     s = np.asarray(supply, dtype=np.float64)
     d = np.asarray(distances, dtype=np.float64)
@@ -72,11 +115,7 @@ def two_step_fca(
         raise ValueError("d0 must be positive")
     if (p < 0).any() or (s < 0).any() or (d < 0).any():
         raise ValueError("demand, supply and distances must be non-negative")
-
-    w = decay(d, d0)  # (n, m)
-    catchment_demand = p @ w  # (m,) sum_k P_k W(d_kj)
-    ratio = np.divide(s, catchment_demand, out=np.zeros_like(s), where=catchment_demand > 0)
-    return AccessibilityResult(accessibility=w @ ratio, supply_ratio=ratio)
+    return p, s, d
 
 
 def aggregate_to_zones(

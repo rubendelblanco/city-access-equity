@@ -5,6 +5,7 @@ from city_resources.models.accessibility import (
     aggregate_to_zones,
     binary_decay,
     gaussian_decay,
+    three_step_fca,
     two_step_fca,
 )
 from city_resources.models.inequality import weighted_gini
@@ -104,3 +105,51 @@ def test_aggregation_preserves_conservation() -> None:
 def test_zone_without_population_gets_zero() -> None:
     _, access, _ = aggregate_to_zones([0.5, 0.2], [0, 10], ["empty", "full"])
     np.testing.assert_allclose(access, [0.0, 0.2])
+
+
+def test_three_step_fca_hand_example() -> None:
+    # Same layout as the 2SFCA example: zone 0 reaches both facilities, zone 1
+    # only facility 1. Binary decay, so zone 0 splits half and half.
+    demand = [100, 300]
+    supply = [2, 4]
+    d = np.array([[500, 800], [np.inf, 400]])
+    result = three_step_fca(demand, supply, d, d0=1000, decay=binary_decay)
+    # D_0 = 0.5 * 100 = 50, D_1 = 0.5 * 100 + 300 = 350
+    np.testing.assert_allclose(result.catchment_demand, [50, 350])
+    np.testing.assert_allclose(result.supply_ratio, [2 / 50, 4 / 350])
+    # A_0 = 0.5 R_0 + 0.5 R_1, A_1 = R_1
+    np.testing.assert_allclose(result.accessibility, [0.02 + 2 / 350, 4 / 350])
+
+
+@pytest.mark.parametrize("decay", [binary_decay, gaussian_decay])
+def test_three_step_fca_conserves_supply(decay) -> None:
+    # Section 1.7: sum_i P_i A_i = sum_j S_j, as in the 2SFCA.
+    n, m = 50, 12
+    demand = RNG.integers(100, 10_000, n)
+    supply = RNG.uniform(0.5, 3, m)
+    d = RNG.uniform(0, 3000, (n, m))
+    d[0, :] = 10
+    result = three_step_fca(demand, supply, d, d0=1500, decay=decay)
+    assert np.dot(demand, result.accessibility) == pytest.approx(supply.sum())
+
+
+def test_three_step_fca_splits_instead_of_multiplying() -> None:
+    # One zone with five identical facilities in reach: each sees a fifth of it.
+    result = three_step_fca([1000], [1] * 5, [[300] * 5], d0=1000, decay=binary_decay)
+    np.testing.assert_allclose(result.catchment_demand, [200] * 5)
+    classic = two_step_fca([1000], [1] * 5, [[300] * 5], d0=1000, decay=binary_decay)
+    np.testing.assert_allclose(classic.catchment_demand, [1000] * 5)
+
+
+def test_three_step_fca_equals_two_step_without_overlap() -> None:
+    # If every zone reaches a single facility, G is 0 or 1 and nothing is shared.
+    d = np.array([[200, 5000], [700, 5000], [5000, 300]])
+    for decay in (binary_decay, gaussian_decay):
+        three = three_step_fca([100, 200, 300], [2, 3], d, d0=1000, decay=decay)
+        two = two_step_fca([100, 200, 300], [2, 3], d, d0=1000, decay=decay)
+        np.testing.assert_allclose(three.accessibility, two.accessibility)
+
+
+def test_three_step_fca_keeps_zero_access() -> None:
+    result = three_step_fca([100, 100], [1], [[100], [5000]], d0=1000)
+    assert result.accessibility[1] == 0

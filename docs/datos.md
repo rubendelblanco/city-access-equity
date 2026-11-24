@@ -120,7 +120,7 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Notas:** los totales de la comunidad (4 267 médicos de familia, 1 030 pediatras) son mayores que la suma por centros porque incluyen puestos fuera de los centros (apoyo, atención domiciliaria).
 
 ### Observatorio de Resultados de Atención Primaria (SERMAS)
-- **Estado:** verificada (para validación; todavía no se usa)
+- **Estado:** en uso (validación del modelo, [D19](decisiones.md#d19))
 - **Qué contiene:** indicadores anuales por centro de salud (269 centros, 2014–2025):
   - población asignada por tramos de edad;
   - consultas anuales y presión asistencial ajustada (consultas por profesional y día efectivo), separadas en medicina de familia, pediatría y enfermería;
@@ -131,7 +131,12 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Licencia:** pendiente de verificar.
 - **Granularidad / cobertura:** centro de salud; toda la Comunidad de Madrid.
 - **Usos previstos ([D17](decisiones.md#d17)):** validar el modelo comparando la población asignada de cada centro con la demanda que le atribuye el 2SFCA, y estimar la actividad ejercida (consultas ÷ presión asistencial).
-- **Problemas conocidos:** nombres con el prefijo «C.S.» y variantes respecto al fichero municipal; 123 de 129 coinciden directamente. El centro de Butarque no aparece.
+- **Qué se usa:** la población asignada de cada centro, como suma de los tramos 0–2, 3–6, 7–13, 14–64 y 65 o más años (el tramo de 75 o más ya está dentro del de 65 o más). Se guarda como `primary_care_results.csv`.
+- **Problemas conocidos:**
+  - Nombres con el prefijo «C.S.» y variantes respecto al fichero municipal: 123 de 129 coinciden tras normalizar; otros 5 se cruzan con una tabla de equivalencias (`ASSIGNED_POPULATION_NAME_ALIASES`; Artilleros figura como «Vicálvaro-Artilleros» y Doctor Castroviejo como «Dr. Castroviejo»). El centro de Butarque no aparece y queda sin dato.
+  - La columna de valores mezcla recuentos con punto de miles («1.832») y porcentajes con coma decimal («77,23%»), así que se lee como texto y solo se convierten las filas de población, comprobando su formato.
+  - El nombre de la columna de valores lleva el año («Resultado 2025»), y la URL también: al cambiar de año hay que actualizar la configuración.
+  - La población asignada de los 128 centros suma 3 476 819 personas, el 98,3 % del padrón; la diferencia se explica por Butarque, por residentes asignados a centros de otros municipios y por la distinta fecha de referencia.
 
 ### Hospitales
 - **Estado:** candidata (pregunta abierta 8 en `metodologia.md`)

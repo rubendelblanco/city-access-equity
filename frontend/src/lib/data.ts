@@ -2,6 +2,8 @@
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson'
 
 export type Decay = 'binary' | 'gaussian'
+/** Accessibility model: 3SFCA (main) or classic 2SFCA (comparison), D20. */
+export type Method = '3sfca' | '2sfca'
 /** Spatial unit shown on the map: neighbourhoods or census sections (D15). */
 export type Unit = 'zones' | 'sections'
 /** What the map colours: the accessibility index or its LISA clusters (D16). */
@@ -41,6 +43,10 @@ export interface CentreProperties {
   family_doctors: number
   paediatricians: number
   nurses: number
+  // SERMAS Observatorio (D19); null where the centre is missing
+  assigned_population: number | null
+  // Population of the sections whose nearest centre is this one (section 1.6)
+  nearest_population: number
 }
 
 export interface MoranSummary {
@@ -50,6 +56,20 @@ export interface MoranSummary {
   // Robustness (D18): Moran on log(1 + A) and the largest share of one zone in sum z^2
   log: { i: number; p_value: number }
   max_influence: number
+}
+
+// Model against the population assigned to each centre (section 1.6, D19)
+export interface ValidationMetrics {
+  spearman: number
+  typical_relative_error: number
+}
+
+export interface Validation {
+  reference: string
+  centres: number
+  assigned_population: number
+  nearest: ValidationMetrics
+  indicators: Record<string, { demand: ValidationMetrics; ratio: { spearman: number } }>
 }
 
 export interface Summary {
@@ -72,6 +92,7 @@ export interface Summary {
   total_capacity: number
   moran: Record<Unit, Record<string, MoranSummary>>
   lisa_clusters: Record<Unit, Record<string, Partial<Record<Cluster, number>>>>
+  validation: Validation
 }
 
 export type Zones = FeatureCollection<Polygon | MultiPolygon, ZoneProperties>
@@ -85,14 +106,14 @@ export interface CityData {
   summary: Summary
 }
 
-export function indicatorKey(decay: Decay, threshold: number): string {
-  return `access_${decay}_${threshold}`
+export function indicatorKey(method: Method, decay: Decay, threshold: number): string {
+  return `access_${method}_${decay}_${threshold}`
 }
 
-/** Parse an indicator key such as `access_gaussian_1500`. */
-export function parseIndicator(key: string): { decay: Decay; threshold: number } {
-  const [, decay, threshold] = key.split('_')
-  return { decay: decay as Decay, threshold: Number(threshold) }
+/** Parse an indicator key such as `access_3sfca_gaussian_1500`. */
+export function parseIndicator(key: string): { method: Method; decay: Decay; threshold: number } {
+  const [, method, decay, threshold] = key.split('_')
+  return { method: method as Method, decay: decay as Decay, threshold: Number(threshold) }
 }
 
 async function getJson<T>(url: string): Promise<T> {

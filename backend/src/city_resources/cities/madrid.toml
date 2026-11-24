@@ -38,3 +38,9 @@ file = "medical_centres.csv"
 # The URL carries the publication month and changes with each update (docs/datos.md).
 url = "https://www.comunidad.madrid/docs/2026-06/rrhh-plantillas_organicas-estatutarios-at-primariar.pdf"
 file = "primary_care_staffing.pdf"
+
+[sources.health_centre_assigned_population]
+# SERMAS, Observatorio de Resultados de Atención Primaria: yearly indicators per centre,
+# including the assigned population by age band (D19). One file per year.
+url = "https://observatorioresultados.sanidadmadrid.org/Descargas/resultados_ap_2025.csv"
+file = "primary_care_results.csv"

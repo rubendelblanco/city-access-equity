@@ -227,3 +227,31 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Alternativas descartadas por ahora:**
   - Rangos: más robustos y sin dependencia de unidades, pero pierden la magnitud. Se pueden añadir como segunda comprobación.
   - Excluir zonas aisladas con poca población: exige un criterio de exclusión que habría que justificar.
+
+<a id="d19"></a>
+
+## D19 · Validación del 2SFCA con la población asignada a cada centro
+- **Fecha:** 2026-11-24
+- **Estado:** provisional
+- **Decisión:** comparar la demanda que el modelo atribuye a cada centro, $D_j = \sum_k P_k W(d_{kj})$, con su población asignada según el Observatorio de Resultados del SERMAS, mediante la correlación de rangos y un error relativo típico tras reescalar. Se compara también con la asignación de cada sección a su centro más cercano. Formulación en `metodologia.md`, sección 1.6.
+- **Motivo:**
+  - Es la única referencia observada de cuánta población atiende cada centro; sin ella, el umbral y el decaimiento solo se justifican con la bibliografía.
+  - La correlación de rangos no depende de la escala, y hace falta porque las áreas de captación del modelo se solapan y la asignación real no.
+  - La regla del centro más cercano da un punto de comparación: indica cuánto se acerca a la realidad un modelo sin parámetros.
+- **Alternativas descartadas:**
+  - Calibrar $d_0$ minimizando el error: con 129 centros y un modelo tan simple, ajustaría ruido y mezclaría la validación con el ajuste. Se deja como información para la pregunta abierta 3.
+  - Usar las consultas como referencia: dependen de la frecuentación y de la plantilla, no solo de la población.
+
+<a id="d20"></a>
+
+## D20 · Indicador principal: 3SFCA, con el 2SFCA como comparación
+- **Fecha:** 2026-11-24
+- **Estado:** provisional
+- **Decisión:** el indicador de accesibilidad principal pasa a ser el 3SFCA de Wan, Zou y Sternberg (2012), que reparte la población de cada sección entre los centros a su alcance con el peso de selección $G_{kj} = W(d_{kj}) / \sum_l W(d_{kl})$ (`metodologia.md`, sección 1.7). El 2SFCA se sigue calculando con los mismos umbrales y decaimientos, para comparar. Resuelve la pregunta abierta 10.
+- **Motivo:**
+  - La validación ([D19](#d19)) muestra que la demanda que el 2SFCA atribuye a cada centro no se parece a la población asignada real (correlación de rangos de 0,03), por el doble recuento de quien tiene varios centros cerca. Repartiendo la demanda, como hace el 3SFCA, sube a 0,58 en la exploración.
+  - Conserva lo bueno del 2SFCA: la misma unidad (médicos por 10 000 habitantes), la conservación de la oferta y la misma población sin acceso.
+  - Mantener las dos versiones permite enseñar en la memoria el problema y su corrección, y que el futuro tutor cambie la elección sin rehacer nada ([D9](#d9)).
+- **Alternativas descartadas por ahora:**
+  - 2SFCA con modelo de Huff (Luo, 2014): reparte la demanda sin contar la distancia dos veces. En la exploración valida casi igual; se puede añadir como tercera variante.
+  - Incluir el tamaño del centro en la elección: tiene sentido para hospitales, no para la atención primaria, donde la asignación es por zona.

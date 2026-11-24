@@ -82,7 +82,66 @@ donde $M_j$ son las plazas de medicina de familia y $Q_j$ las de pediatría del 
 - **Enfermería** no entra en $S_j$: se guarda aparte por si se quiere un indicador propio.
 - **Adultos y niños.** Médicos de familia y pediatras atienden a poblaciones distintas, pero aquí se suman frente a la población total. Separarlos (pediatras frente a menores de 14 años, médicos de familia frente al resto) daría dos índices más precisos; queda como mejora.
 - **Escala.** Multiplicar todas las $S_j$ por una constante multiplica todas las $A_i$ por esa constante. Por eso el Gini y el I de Moran solo cambian por las diferencias *relativas* de tamaño entre centros, no por las unidades.
-- **Actividad como validación, no como capacidad.** El Observatorio de Resultados del SERMAS publica consultas y presión asistencial por centro. Con ellas se puede estimar la actividad realmente ejercida (consultas ÷ presión = profesionales-día efectivos). No se usa como $S_j$ porque depende de la propia demanda: un centro con más pacientes hace más consultas. Sí sirve para contrastar el modelo, igual que la **población asignada** de cada centro, que se puede comparar con la demanda que le atribuye el 2SFCA ($\sum_k P_k W(d_{kj})$).
+- **Actividad como validación, no como capacidad.** El Observatorio de Resultados del SERMAS publica consultas y presión asistencial por centro. Con ellas se puede estimar la actividad realmente ejercida (consultas ÷ presión = profesionales-día efectivos). No se usa como $S_j$ porque depende de la propia demanda: un centro con más pacientes hace más consultas. Sí sirve para contrastar el modelo, igual que la **población asignada** de cada centro, que se puede comparar con la demanda que le atribuye el 2SFCA ($\sum_k P_k W(d_{kj})$). Ver la sección 1.6.
+
+### 1.6 Validación con la población asignada
+
+El 2SFCA supone que cada centro atiende a la población que tiene alrededor, pesada por la distancia. En la realidad, cada persona tiene asignado un centro (por su zona básica de salud), y el SERMAS publica cuántas personas tiene asignadas cada centro ([D19](decisiones.md#d19)). Comparar las dos cosas indica si el modelo reparte la demanda de forma realista.
+
+**Lo que dice el modelo.** La demanda que «ve» el centro $j$ es el denominador del paso 1 (secciones 1.1 y 1.2), y su cociente oferta-demanda es $R_j$:
+
+$$D_j = \sum_k P_k\, W(d_{kj}), \qquad R_j = \frac{S_j}{D_j}$$
+
+**La referencia.** $N_j$ es la población asignada al centro $j$ (suma de los tramos de edad del Observatorio de Resultados: 0–2, 3–6, 7–13, 14–64 y 65 o más años). Su cociente real es $S_j / N_j$, los médicos por persona asignada.
+
+**Problema de escala.** Las áreas de captación se solapan: una persona con dos centros a su alcance cuenta en los dos, así que $\sum_j D_j$ es mayor que la población. En cambio, la asignación real reparte a cada persona en un solo centro. Por eso se compara la *forma* y no los valores absolutos:
+
+- **Correlación de rangos (Spearman)** entre $D_j$ y $N_j$: ¿los centros a los que el modelo atribuye más demanda son los que más población tienen asignada? Es la comprobación principal.
+- **Correlación de rangos entre $R_j$ y $S_j / N_j$:** es la cantidad que pasa al paso 2 y, por tanto, a $A_i$. Hay que leerla con cuidado: las dos llevan $S_j$ en el numerador, lo que infla algo la correlación.
+- **Error relativo típico.** Se reescala la demanda del modelo para que sume lo mismo que la asignada, $\tilde{D}_j = D_j \sum_l N_l / \sum_l D_l$, y se calcula la mediana de $|\ln(\tilde{D}_j / N_j)|$. Con $e^{x} - 1$ se lee como un error relativo (por ejemplo, $0{,}2$ equivale a un 22 %). Permite comparar umbrales y decaimientos entre sí: la correlación de rangos puede variar poco y esta cifra no.
+
+**Referencia mínima.** Para saber si el 2SFCA aporta algo, se compara también con la regla más simple: asignar cada sección entera a su centro más cercano por la red,
+
+$$\hat{N}_j = \sum_{k \,:\, j = \arg\min_l d_{kl}} P_k$$
+
+Esta regla sí reparte a cada persona en un solo centro, así que sus valores se comparan directamente con $N_j$. Si el 2SFCA no se acerca a ella, la estructura de captación del modelo no refleja la asignación real.
+
+**Limitaciones de la comparación:**
+- $N_j$ son tarjetas sanitarias, no padrón: incluye a personas de municipios vecinos asignadas a centros de la ciudad y excluye a vecinos de la ciudad asignados fuera (efecto borde, pregunta abierta 5).
+- Las fechas no coinciden: la población asignada es la media o el corte del año del Observatorio, y el padrón es mensual.
+- Se excluyen los centros sin dato en el Observatorio.
+- No se calibra nada automáticamente: el resultado informa la elección del umbral (pregunta abierta 3), pero no la fija.
+
+La validación se aplica igual al 2SFCA y al 3SFCA (sección 1.7), cambiando $D_j$ por la demanda que ve cada centro en cada modelo.
+
+### 1.7 3SFCA: competencia entre centros (Wan, Zou y Sternberg, 2012)
+
+**Problema que resuelve.** En el 2SFCA, una persona con varios centros a su alcance cuenta entera en todos ellos, así que la demanda se infla donde los centros están juntos. La validación (sección 1.6) muestra que, por eso, la demanda del 2SFCA no se parece a la población asignada real. El 3SFCA **reparte** a cada persona entre los centros que tiene a su alcance, dando más peso a los más cercanos ([D20](decisiones.md#d20)).
+
+**Paso 0: peso de selección.** Para cada zona $k$ y centro $j$, la parte de la población de $k$ que elige $j$:
+
+$$G_{kj} = \frac{W(d_{kj})}{\sum_{l} W(d_{kl})}$$
+
+Si la zona no tiene ningún centro a su alcance (todos los $W(d_{kl}) = 0$), se toma $G_{kj} = 0$. En otro caso, $\sum_j G_{kj} = 1$: la población se reparte, no se multiplica. Con el decaimiento binario, $G_{kj} = 1/n_k$, donde $n_k$ es el número de centros a menos de $d_0$; con el gaussiano, el centro más cercano se lleva la parte mayor. Es un modelo gravitatorio en forma de probabilidad, como el de Huff, con $W$ como atracción y sin tener en cuenta el tamaño del centro.
+
+**Pasos 1 y 2**, como en la sección 1.2 pero multiplicando por $G$:
+
+$$R_j = \frac{S_j}{D_j}, \qquad D_j = \sum_k G_{kj}\, P_k\, W(d_{kj}), \qquad A_i = \sum_j G_{ij}\, R_j\, W(d_{ij})$$
+
+Un centro sin demanda a su alcance ($D_j = 0$) recibe $R_j = 0$, igual que en el 2SFCA.
+
+**Conservación.** Se sigue cumpliendo, y sirve igual como test:
+
+$$\sum_i P_i A_i = \sum_j R_j \sum_i P_i\, G_{ij}\, W(d_{ij}) = \sum_j R_j\, D_j = \sum_{j \,:\, D_j > 0} S_j$$
+
+**Qué cambia en la interpretación.** $A_i$ sigue midiéndose en médicos por cada 10 000 habitantes, y la población sin acceso es la misma (depende solo de la distancia). Cambia el reparto: las zonas con muchos centros cerca ya no se benefician de contar varias veces, y los centros de la periferia, que atienden a áreas extensas sin competencia, dejan de parecer infrautilizados.
+
+**Límites:**
+- $G_{kj}$ multiplica a $W$ en los dos pasos, así que la distancia pesa dos veces: en elegir el centro y en llegar a él. Es la formulación original. La alternativa con el modelo de Huff (Luo, 2014) reparte la demanda con $G$ solo una vez; en la exploración (sección de hallazgos) daba una validación casi igual.
+- El tamaño del centro no influye en la elección: un centro grande no atrae más que uno pequeño a la misma distancia. Es razonable para la atención primaria, donde cada persona tiene asignado su centro, pero no lo sería para hospitales.
+- Supone que la gente elige el centro según la distancia. En la realidad se asigna por zona básica de salud, que se parece a la cercanía, pero no es lo mismo.
+
+Las dos versiones se calculan siempre. El **3SFCA es el indicador principal**, y el 2SFCA se mantiene como comparación.
 
 ---
 
@@ -116,7 +175,7 @@ $$I_i = \frac{z_i}{m_2} \sum_k w_{ik} z_k, \qquad m_2 = \frac{1}{n}\sum_i z_i^2$
 
 Con pesos estandarizados por filas se cumple $\sum_i I_i = n \cdot I$, lo que sirve como comprobación automática.
 
-**Significación por permutaciones**, con $R = 999$ permutaciones y semilla fija para que el resultado sea reproducible:
+**Significación por permutaciones**, con $R = 999$ permutaciones y semilla fija para que el resultado sea reproducible. Cada indicador usa su propia semilla, derivada de la semilla común y de su nombre, para que sus p-valores no dependan de qué otros indicadores se calculen ni en qué orden:
 - *Global:* se recalcula $I$ permutando al azar los valores entre todas las zonas.
 - *Local (permutación condicional):* se fija $z_i$ y se asignan a los vecinos de $i$ valores tomados al azar, sin reemplazo, de las otras $n-1$ zonas.
 - *Pseudo p-valor:* sea $M$ el número de permutaciones con un valor mayor o igual que el observado. Si $M > R/2$, se toma $M \leftarrow R - M$ (es decir, se cuenta en la cola del lado en que cae el valor observado). Entonces $p = (M + 1)/(R + 1)$.
@@ -198,6 +257,43 @@ Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gin
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
 
+### Con 3SFCA como indicador principal (2026-11-24, [D20](decisiones.md#d20))
+
+Gaussiano con 1500 m salvo que se indique otra cosa. Las cifras del 2SFCA son las de la misma ejecución.
+
+| | 3SFCA | 2SFCA |
+|---|---|---|
+| Validación: Spearman con la población asignada | **0,58** | 0,03 |
+| Validación: error relativo típico | **23 %** | 61 % |
+| Gini por sección / por barrio | 0,281 / 0,142 | 0,293 / 0,160 |
+| I de Moran por sección | 0,625 | 0,680 |
+| I de Moran por barrio | −0,023 ($p = 0{,}40$) | −0,035 ($p = 0{,}29$) |
+| Secciones bajo-bajo / alto-alto (LISA) | 395 / 331 | 474 / 408 |
+| Población sin acceso | 7,6 % | 7,6 % |
+
+- **La validación confirma la corrección.** Con los seis umbrales y decaimientos, la correlación con la población asignada pasa de entre −0,06 y 0,09 a entre 0,42 y 0,60, y el error típico baja del 51–71 % al 22–37 %. El mejor ajuste es el gaussiano con 2000 m (0,60; error del 22 %), seguido del gaussiano con 1500 m (0,58; 23 %). Sigue por debajo de la asignación al centro más cercano (0,67), lo que es razonable: la asignación real es por zona, y el modelo deja que la gente se reparta entre varios centros.
+- **Las conclusiones de fondo se mantienen.** La correlación de rangos entre los dos índices es 0,81 por sección y 0,86 por barrio. La desigualdad baja un poco (Gini por sección de 0,293 a 0,281); la agrupación por sección sigue siendo clara y robusta (sobre $\log(1 + A_i)$, 0,652), y por barrio sigue sin haber autocorrelación significativa. La conservación se cumple: se reparten los 2 366 médicos.
+- **Quién gana y quién pierde.** Pierden los distritos centrales y densos, con muchos centros cerca, que con el 2SFCA contaban varias veces a la misma población: Salamanca (−10 % en la media ponderada), Tetuán (−8 %), Vicálvaro (−5 %) y Centro (−3 %). Ganan los que tienen centros con áreas extensas y poca competencia: Retiro (+10 %), Moncloa-Aravaca (+8 %), Ciudad Lineal, Chamartín y Moratalaz (+5 %).
+- **Salamanca queda peor que antes.** Su acceso mediano por sección baja a 4,9 médicos por 10 000 habitantes (ciudad: 6,8), y sus secciones bajo-bajo pasan de 34 a 46 de 124. Con el reparto de la demanda el resultado se refuerza: no era un efecto del doble recuento. La explicación de la demanda real (seguro privado), pendiente de contrastar con la renta, gana peso.
+- **Las clasificaciones LISA dependen algo del azar.** Al cambiar la forma de fijar la semilla, las secciones bajo-bajo de Salamanca con el 2SFCA pasaron de 26 a 34, sin cambiar los datos: hay bastantes secciones con un p-valor cercano a 0,05, y con 999 permutaciones su clasificación puede cambiar entre ejecuciones con semillas distintas. Conviene presentar los recuentos LISA como aproximados, o aumentar las permutaciones y aplicar la corrección FDR ([D16](decisiones.md#d16)).
+
+### Validación con la población asignada (2026-11-24, [D19](decisiones.md#d19))
+
+Población asignada del Observatorio de Resultados (2025) para 128 de los 129 centros (falta Butarque): 3 476 819 personas, el 98,3 % del padrón. Método en la sección 1.6.
+
+| Comparación con $N_j$ | Spearman | Error relativo típico |
+|---|---|---|
+| Asignación al centro más cercano, $\hat{N}_j$ | 0,67 | 23 % |
+| Demanda del 2SFCA, $D_j$ (gaussiano, 1500 m) | 0,03 | 61 % |
+| $D_j$ con los otros cinco indicadores | entre −0,06 y 0,09 | entre 51 % y 71 % |
+| $R_j$ frente a $S_j / N_j$ (los seis indicadores) | entre 0,16 y 0,19 | — |
+
+- **La demanda que el 2SFCA atribuye a cada centro no se parece a la real.** La correlación es prácticamente nula con todos los umbrales y decaimientos. En cambio, la regla del centro más cercano, sin ningún parámetro, llega a 0,67: la asignación real por zona básica de salud se parece mucho a la cercanía.
+- **Por qué falla: el 2SFCA no reparte la demanda entre centros que compiten.** Una persona con cinco centros a su alcance cuenta entera en los cinco. Así, $D_j$ mide la población que hay alrededor del centro (sobre todo, la densidad del entorno), no la que lo usa: en el centro de la ciudad, donde los centros están juntos, todos ven mucha demanda; en la periferia, un centro grande que atiende a un área extensa ve poca. Es un problema conocido en la bibliografía (sobreestimación de la demanda por solapamiento de áreas de captación), que motivó las variantes con competencia, como el 3SFCA (Wan, Zou y Sternberg, 2012) y el 2SFCA con modelo de Huff (Luo, 2014).
+- **Exploración fuera del pipeline**, después incorporada como 3SFCA ([D20](decisiones.md#d20)): repartiendo la población de cada sección entre los centros a su alcance en proporción a $W(d_{kj})$, como en el 3SFCA, la correlación sube a entre 0,42 y 0,60 (0,58 con gaussiano y 1500 m). La competencia explica casi toda la diferencia. Ver «Con 3SFCA como indicador principal».
+- **La plantilla está dimensionada según la población asignada:** la correlación de rangos entre $S_j$ y $N_j$ es 0,93. Es decir, el SERMAS reparte los médicos en proporción a quien tiene asignado cada centro, y $S_j / N_j$ es casi igual en todos. Las diferencias de acceso no vienen tanto de que unos centros tengan menos médicos por paciente como de dónde están los centros respecto a la población.
+- **Qué implica para los resultados anteriores.** Los $A_i$ siguen midiendo bien lo que dice su definición (oferta cercana frente a población cercana), y la conservación se cumple. Pero el paso 1 no reproduce cómo se reparte la demanda en la realidad, así que conviene contrastar el Gini, el I de Moran y LISA con una variante con competencia antes de presentarlos como resultado final.
+
 ### Con capacidad real (2026-11-22, [D17](decisiones.md#d17))
 
 129 centros con 2 366 médicos (medicina de familia y pediatría; entre 3 y 43 por centro, mediana 17). $A_i$ se mide en médicos por cada 10 000 habitantes.
@@ -275,6 +371,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 
    Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
 9. **Valores atípicos en el I de Moran** (en parte resuelta: [D18](decisiones.md#d18)). El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal. *Con la capacidad real ([D17](decisiones.md#d17)) el atípico de El Pardo desaparece y ninguna zona pesa más del 6,6 %, así que la pregunta pierde urgencia. El análisis de robustez sobre $\log(1 + A_i)$ y la influencia máxima ya se calculan (sección 2.2); quedan los rangos y decidir qué se presenta en la memoria.*
+10. ~~**Variante del 2SFCA con competencia entre centros.**~~ *Resuelta: [D20](decisiones.md#d20), sección 1.7.* La validación ([D19](decisiones.md#d19)) muestra que el 2SFCA clásico no reparte la demanda como la realidad, y que repartirla entre los centros alcanzables (3SFCA, o 2SFCA con modelo de Huff) se acerca mucho más. Habría que decidir si el indicador principal pasa a ser una variante con competencia, escribir antes su formulación en la sección 1, y repetir sobre ella la validación y los resultados. Es una buena pregunta para el tutor: cambia el modelo central del trabajo.
 
 ---
 
@@ -285,6 +382,8 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 - Dai, D. (2010). Black residential segregation, disparities in spatial access to health care facilities, and late-stage breast cancer diagnosis in metropolitan Detroit. *Health & Place*.
 - Hakimi, S. L. (1964). Optimum locations of switching centers and the absolute centers and medians of a graph. *Operations Research*.
 - Luo, W. y Wang, F. (2003). Measures of spatial accessibility to health care in a GIS environment. *Environment and Planning B*.
+- Luo, J. (2014). Integrating the Huff model and floating catchment area methods to analyze spatial access to healthcare services. *Transactions in GIS*.
 - Luo, W. y Qi, Y. (2009). An enhanced two-step floating catchment area (E2SFCA) method for measuring spatial accessibility to primary care physicians. *Health & Place*.
 - Moran, P. A. P. (1950). Notes on continuous stochastic phenomena. *Biometrika*.
 - ReVelle, C. y Swain, R. (1970). Central facilities location. *Geographical Analysis*.
+- Wan, N., Zou, B. y Sternberg, T. (2012). A three-step floating catchment area method for analyzing spatial access to health services. *International Journal of Geographical Information Science*.

@@ -133,7 +133,9 @@
         .setHTML(
           `<strong>${c.name}</strong><br>` +
             `Medicina de familia: ${c.family_doctors} · Pediatría: ${c.paediatricians}<br>` +
-            `Enfermería: ${c.nurses}`,
+            `Enfermería: ${c.nurses}<br>` +
+            `Población asignada (SERMAS): ${c.assigned_population == null ? 'sin dato' : formatInteger.format(c.assigned_population)}<br>` +
+            `Población por cercanía: ${formatInteger.format(c.nearest_population)}`,
         )
         .addTo(m)
     })

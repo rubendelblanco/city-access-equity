@@ -38,6 +38,25 @@ STAFFING_NAME_ALIASES = {
     "Centro de Salud Nuestra Señora de Fátima": "C.S. NTRA. SRA. DE FATIMA",
     "Centro de Salud Valdezarza-Sur": "C.S. VALDEZARZA",
 }
+# Municipal centre name -> Observatorio name, where normalization is not enough.
+# Butarque is not in the Observatorio (docs/datos.md).
+ASSIGNED_POPULATION_NAME_ALIASES = {
+    "Centro de Salud Artilleros": "C.S. Vicálvaro-Artilleros",
+    "Centro de Salud Benita Ávila": "C.S. Benita de Ávila",
+    "Centro de Salud Ciudad de los Periodistas": "C.S. Ciudad Periodistas",
+    "Centro de Salud Doctor Castroviejo": "C.S. Dr. Castroviejo",
+    "Centro de Salud Valdezarza-Sur": "C.S. Valdezarza",
+}
+# Observatorio de Resultados (SERMAS): age bands that add up to the assigned
+# population of a centre (">= 75" is already inside ">= 65"), D19.
+ASSIGNED_POPULATION_SECTION = "Datos generales"
+ASSIGNED_POPULATION_BANDS = [
+    "Población asignada 0-2 años",
+    "Población asignada 3-6 años",
+    "Población asignada 7-13 años",
+    "Población asignada 14-64 años",
+    "Población asignada igual o mayor de 65 años",
+]
 POPULATION_COLUMNS = [
     "ESPANOLESHOMBRES",
     "ESPANOLESMUJERES",
@@ -155,8 +174,10 @@ def load_health_centres(city: CityConfig, raw_dir: Path) -> gpd.GeoDataFrame:
     """Public primary care health centres.
 
     Columns: facility_id, name, kind, capacity, family_doctors, paediatricians,
-    nurses, geometry (metric CRS). Capacity is family doctors plus
-    paediatricians from the SERMAS staffing template (D17).
+    nurses, assigned_population, geometry (metric CRS). Capacity is family
+    doctors plus paediatricians from the SERMAS staffing template (D17); the
+    assigned population comes from the SERMAS Observatorio (D19) and is NaN
+    where missing.
     """
     df = pd.read_csv(raw_dir / city.sources["health_centres"].file, sep=";", encoding="cp1252")
     # The "CentrosSalud" category also contains a few specialist centres;
@@ -198,8 +219,17 @@ def load_health_centres(city: CityConfig, raw_dir: Path) -> gpd.GeoDataFrame:
         ["family_doctors", "paediatricians", "nurses"]
     ].astype(int)
     centres["capacity"] = (centres["family_doctors"] + centres["paediatricians"]).astype(float)
+
+    assigned = _load_assigned_population(
+        raw_dir / city.sources["health_centre_assigned_population"].file
+    )
+    keys = centres["name"].map(
+        lambda n: _normalize_name(ASSIGNED_POPULATION_NAME_ALIASES.get(n, n))
+    )
+    # Float, so that centres missing from the Observatorio stay as NaN.
+    centres["assigned_population"] = keys.map(assigned).astype(float)
     columns = ["facility_id", "name", "kind", "capacity", "family_doctors", "paediatricians"]
-    return centres[[*columns, "nurses", "geometry"]]
+    return centres[[*columns, "nurses", "assigned_population", "geometry"]]
 
 
 def _load_staffing(path: Path) -> pd.DataFrame:
@@ -231,6 +261,32 @@ def parse_staffing_rows(rows: list[list[str | None]]) -> pd.DataFrame:
     if result.index.duplicated().any():
         raise ValueError("Duplicated centre names in the staffing template")
     return result
+
+
+def _load_assigned_population(path: Path) -> pd.Series:
+    """Assigned population per centre (sum of the age bands), indexed by
+    normalized centre name."""
+    # Values are text: other indicators carry percentages ("77,23%"), so only
+    # the age band rows are converted. Counts use "." as thousands separator.
+    df = pd.read_csv(path, sep=";", encoding="cp1252", dtype=str)
+    # The value column is named after the year ("Resultado 2025").
+    value = next(c for c in df.columns if c.startswith("Resultado"))
+    bands = df[
+        (df["Apartado"] == ASSIGNED_POPULATION_SECTION)
+        & df["Indicador"].isin(ASSIGNED_POPULATION_BANDS)
+    ].copy()
+    counts = bands.groupby("Centro de Salud")["Indicador"].nunique()
+    incomplete = counts[counts != len(ASSIGNED_POPULATION_BANDS)].index.tolist()
+    if incomplete:
+        raise ValueError(f"Centres without every assigned population band: {incomplete}")
+    if not bands[value].str.fullmatch(r"\d{1,3}(\.\d{3})*").all():
+        raise ValueError("Unexpected number format in the assigned population")
+    bands[value] = bands[value].str.replace(".", "", regex=False).astype(int)
+    totals = bands.groupby("Centro de Salud")[value].sum()
+    totals.index = totals.index.map(_normalize_name)
+    if totals.index.duplicated().any():
+        raise ValueError("Duplicated centre names in the Observatorio file")
+    return totals
 
 
 def _normalize_name(name: str) -> str:

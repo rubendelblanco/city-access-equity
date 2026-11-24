@@ -15,6 +15,7 @@ import argparse
 import json
 import logging
 import time
+import zlib
 from datetime import UTC, datetime
 
 import geopandas as gpd
@@ -23,7 +24,12 @@ import pandas as pd
 
 from city_resources import network, paths
 from city_resources.cities import load_city
-from city_resources.models.accessibility import DECAYS, aggregate_to_zones, two_step_fca
+from city_resources.models.accessibility import (
+    DECAYS,
+    aggregate_to_zones,
+    three_step_fca,
+    two_step_fca,
+)
 from city_resources.models.autocorrelation import (
     local_moran,
     max_influence,
@@ -31,6 +37,7 @@ from city_resources.models.autocorrelation import (
     row_standardize,
 )
 from city_resources.models.inequality import weighted_gini
+from city_resources.models.validation import compare_with_reference, nearest_allocation
 from city_resources.sources import get_adapter
 from city_resources.spatial_weights import queen_contiguity
 
@@ -43,6 +50,10 @@ NETWORK_BUFFER_M = 2000
 THRESHOLDS_M = (1000, 1500, 2000)
 DEFAULT_THRESHOLD_M = 1500
 DEFAULT_DECAY = "gaussian"
+# Accessibility models: the 3SFCA is the main one, the 2SFCA is kept for
+# comparison (D20, sections 1.2 and 1.7).
+METHODS = {"3sfca": three_step_fca, "2sfca": two_step_fca}
+DEFAULT_METHOD = "3sfca"
 # Accessibility is reported as capacity units (doctors, D17) per 10,000 inhabitants.
 PER_POPULATION = 10_000
 # Fixed seed so the permutation p-values are reproducible (D16).
@@ -80,6 +91,7 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     distances = _distances(city, zones, sections, centres, raw, processed, refresh=refresh)
     by_section = _section_accessibility(sections, centres, distances)
     by_zone = _zone_accessibility(zones, by_section)
+    validation = _validation(sections, centres, distances)
     moran_by_level = {
         "sections": _autocorrelation(by_section),
         "zones": _autocorrelation(by_zone),
@@ -88,6 +100,7 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     by_zone.to_parquet(processed / "accessibility_health_centres.parquet")
 
     summary = _summary(city.name, by_zone, by_section, centres, moran_by_level)
+    summary["validation"] = validation
     _export_web(by_zone, by_section, centres, summary, web)
     default = summary["default"]
     log.info(
@@ -97,6 +110,14 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
         summary["gini"]["zones"][default],
         summary["moran"]["sections"][default]["i"],
         summary["moran"]["zones"][default]["i"],
+    )
+    log.info(
+        "Validation against assigned population (%d centres): Spearman %.2f for %s, "
+        "%.2f for the nearest centre",
+        validation["centres"],
+        validation["indicators"][default]["demand"]["spearman"],
+        default,
+        validation["nearest"]["spearman"],
     )
 
 
@@ -148,15 +169,60 @@ def _distances(city, zones, sections, centres, raw, processed, *, refresh: bool)
 
 
 def _section_accessibility(sections, centres, distances: pd.DataFrame) -> gpd.GeoDataFrame:
-    """2SFCA with census sections as demand units (sections 1.1-1.2)."""
+    """Every model, decay and threshold, with census sections as demand units
+    (sections 1.1-1.2 and 1.7)."""
     d = distances.loc[sections["section_id"], centres["facility_id"]].to_numpy()
     result = sections.copy()
     result["nearest_centre_m"] = d.min(axis=1)
-    for decay_name, decay in DECAYS.items():
-        for d0 in THRESHOLDS_M:
-            res = two_step_fca(result["population"], centres["capacity"], d, d0=d0, decay=decay)
-            result[_column(decay_name, d0)] = res.accessibility * PER_POPULATION
+    for column, res in _variants(result["population"], centres["capacity"], d):
+        result[column] = res.accessibility * PER_POPULATION
     return result
+
+
+def _variants(population, capacity, d: np.ndarray):
+    """Yield (indicator column, accessibility result) for every model, decay and threshold."""
+    for method_name, method in METHODS.items():
+        for decay_name, decay in DECAYS.items():
+            for d0 in THRESHOLDS_M:
+                res = method(population, capacity, d, d0=d0, decay=decay)
+                yield _column(method_name, decay_name, d0), res
+
+
+def _validation(sections, centres: gpd.GeoDataFrame, distances: pd.DataFrame) -> dict:
+    """Compare the demand the model attributes to each centre with its assigned
+    population (section 1.6, D19). Adds `nearest_population` to `centres` in place."""
+    d = distances.loc[sections["section_id"], centres["facility_id"]].to_numpy()
+    population = sections["population"].to_numpy()
+    assigned = centres["assigned_population"].to_numpy()
+    capacity = centres["capacity"].to_numpy()
+
+    def metrics(model) -> dict:
+        result = compare_with_reference(model, assigned)
+        return {
+            "spearman": round(result.spearman, 4),
+            "typical_relative_error": round(result.typical_relative_error, 4),
+        }
+
+    nearest = nearest_allocation(population, d)
+    centres["nearest_population"] = nearest.round().astype(int)
+    indicators = {}
+    for column, res in _variants(population, capacity, d):
+        indicators[column] = {
+            "demand": metrics(res.catchment_demand),
+            # R_j against S_j / N_j; both carry S_j, which inflates the correlation.
+            "ratio": {
+                "spearman": round(
+                    compare_with_reference(res.supply_ratio, capacity / assigned).spearman, 4
+                )
+            },
+        }
+    return {
+        "reference": "population assigned to each centre (SERMAS, Observatorio de Resultados)",
+        "centres": int((~np.isnan(assigned)).sum()),
+        "assigned_population": int(np.nansum(assigned)),
+        "nearest": metrics(nearest),
+        "indicators": indicators,
+    }
 
 
 def _zone_accessibility(zones, by_section: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
@@ -183,14 +249,14 @@ def _autocorrelation(units: gpd.GeoDataFrame) -> dict:
     share of a single zone in sum_i z_i^2.
     """
     weights = row_standardize(queen_contiguity(units.geometry))
-    rng = np.random.default_rng(AUTOCORRELATION_SEED)
-    # Separate generator, so that adding the robustness checks does not change
-    # the permutations (and p-values) of the main results.
-    robustness_rng = np.random.default_rng(AUTOCORRELATION_SEED)
     result = {}
     for column in _indicators(units):
+        # One generator per indicator and statistic, seeded from its name, so
+        # that p-values do not depend on which other indicators are computed
+        # or in which order.
+        rng = _rng(column)
         global_i = moran(units[column], weights, rng=rng)
-        log_i = moran(np.log1p(units[column]), weights, rng=robustness_rng)
+        log_i = moran(np.log1p(units[column]), weights, rng=_rng(f"{column}_log"))
         result[column] = {
             "i": round(global_i.i, 4),
             "expected": round(global_i.expected, 5),
@@ -202,12 +268,17 @@ def _autocorrelation(units: gpd.GeoDataFrame) -> dict:
     return result
 
 
+def _rng(name: str) -> np.random.Generator:
+    """Generator seeded from AUTOCORRELATION_SEED and a name (stable across runs)."""
+    return np.random.default_rng([AUTOCORRELATION_SEED, zlib.crc32(name.encode())])
+
+
 def _indicators(df: pd.DataFrame) -> list[str]:
     return [c for c in df.columns if c.startswith("access_")]
 
 
-def _column(decay: str, d0: int) -> str:
-    return f"access_{decay}_{d0}"
+def _column(method: str, decay: str, d0: int) -> str:
+    return f"access_{method}_{decay}_{d0}"
 
 
 def _summary(city_name: str, by_zone, by_section, centres, moran_by_level: dict) -> dict:
@@ -223,7 +294,7 @@ def _summary(city_name: str, by_zone, by_section, centres, moran_by_level: dict)
         "population": int(population.sum()),
         "population_date": str(by_section["population_date"].iloc[0]),
         "units": f"doctors (family medicine + paediatrics) per {PER_POPULATION:,} inhabitants",
-        "default": _column(DEFAULT_DECAY, DEFAULT_THRESHOLD_M),
+        "default": _column(DEFAULT_METHOD, DEFAULT_DECAY, DEFAULT_THRESHOLD_M),
         "indicators": columns,
         "gini": {
             level: {c: round(weighted_gini(df[c], df["population"]), 4) for c in columns}

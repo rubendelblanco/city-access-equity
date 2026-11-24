@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay, type Layer, type Unit } from './lib/data'
+  import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay, type Layer, type Method, type Unit } from './lib/data'
   import Legend from './lib/Legend.svelte'
   import LisaLegend from './lib/LisaLegend.svelte'
   import MapView from './lib/MapView.svelte'
@@ -11,6 +11,10 @@
   const DECAY_LABELS: Record<Decay, string> = {
     gaussian: 'Gaussiano (pesa la cercanía)',
     binary: 'Binario (dentro o fuera)',
+  }
+  const METHOD_LABELS: Record<Method, string> = {
+    '3sfca': 'Con competencia entre centros (3SFCA)',
+    '2sfca': 'Clásico, sin competencia (2SFCA)',
   }
   const UNIT_LABELS: Record<Unit, string> = {
     zones: 'Barrio',
@@ -24,6 +28,7 @@
 
   let data: CityData | undefined = $state()
   let loadError = $state('')
+  let method: Method = $state('3sfca')
   let decay: Decay = $state('gaussian')
   let threshold = $state(1500)
   let unit: Unit = $state('zones')
@@ -34,14 +39,14 @@
     loadCityData(CITY)
       .then((d) => {
         data = d
-        ;({ decay, threshold } = parseIndicator(d.summary.default))
+        ;({ method, decay, threshold } = parseIndicator(d.summary.default))
       })
       .catch((e: unknown) => {
         loadError = `No se han podido cargar los datos (${String(e)}). ¿Has ejecutado el pipeline?`
       })
   })
 
-  let indicator = $derived(indicatorKey(decay, threshold))
+  let indicator = $derived(indicatorKey(method, decay, threshold))
   let shown = $derived(data ? (unit === 'zones' ? data.zones : data.sections) : undefined)
   let classes = $derived(
     shown ? quantileClasses(shown.features.map((f) => Number(f.properties[indicator as `access_${string}`]))) : undefined,
@@ -62,8 +67,9 @@
     {:else}
       {@const s = data.summary}
       <p class="intro">
-        Índice de accesibilidad 2SFCA: médicos de los centros de salud (medicina de familia y pediatría) disponibles por cada 10 000 habitantes, teniendo en cuenta
-        la distancia a pie y la población que compite por cada centro. Se calcula por sección censal; el valor de
+        Índice de accesibilidad: médicos de los centros de salud (medicina de familia y pediatría) disponibles por cada 10 000 habitantes, teniendo en cuenta
+        la distancia a pie y la población que compite por cada centro. Con el modelo con competencia, cada persona se reparte entre
+        los centros que tiene cerca en lugar de contar entera en todos. Se calcula por sección censal; el valor de
         cada barrio es la media de sus secciones ponderada por población.
       </p>
 
@@ -82,6 +88,13 @@
         <legend>Unidad en el mapa</legend>
         {#each Object.entries(UNIT_LABELS) as [key, label] (key)}
           <label><input type="radio" bind:group={unit} value={key} /> {label}</label>
+        {/each}
+      </fieldset>
+
+      <fieldset>
+        <legend>Modelo</legend>
+        {#each Object.entries(METHOD_LABELS) as [key, label] (key)}
+          <label><input type="radio" bind:group={method} value={key} /> {label}</label>
         {/each}
       </fieldset>
 
@@ -121,6 +134,13 @@
             {formatPercent.format(s.moran.sections[indicator]?.max_influence)} (sección) y el
             {formatPercent.format(s.moran.zones[indicator]?.max_influence)} (barrio) de la varianza.
           </small>
+        </dd>
+        <dt>Validación con la población asignada</dt>
+        <dd>
+          Correlación de rangos con la población asignada a cada centro:
+          {s.validation.indicators[indicator]?.demand.spearman.toFixed(2)} para la demanda del modelo ·
+          {s.validation.nearest.spearman.toFixed(2)} asignando cada sección a su centro más cercano
+          <small>({s.validation.centres} centros con dato del SERMAS)</small>
         </dd>
         <dt>Población sin centro a su alcance</dt>
         <dd>
