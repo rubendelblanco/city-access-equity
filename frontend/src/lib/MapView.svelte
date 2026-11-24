@@ -8,8 +8,10 @@
   } from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
   import type { CentreProperties, Centres, Cluster, Layer, SectionProperties, Sections, ZoneProperties, Zones } from './data'
+  import { featureBounds } from './geo'
   import {
     densityOpacityExpression,
+    extraDistanceExpression,
     fillColourExpression,
     FILL_OPACITY,
     lisaColourExpression,
@@ -27,9 +29,25 @@
     layer?: Layer
     // Fade sparsely populated areas
     fadeByDensity?: boolean
+    // Guided story: frame and outline these zones (by zone_id); an empty list
+    // frames the whole city, undefined leaves the camera alone.
+    focus?: string[]
+    // Room (in pixels) taken by panels over the map, so framing avoids them.
+    padding?: { top: number; right: number; bottom: number; left: number }
   }
 
-  let { center, zoom, zones, centres, indicator, classes, layer = 'access', fadeByDensity = true }: Props = $props()
+  let {
+    center,
+    zoom,
+    zones,
+    centres,
+    indicator,
+    classes,
+    layer = 'access',
+    fadeByDensity = true,
+    focus,
+    padding = { top: 40, right: 40, bottom: 40, left: 40 },
+  }: Props = $props()
 
   // User-facing text stays in Spanish (D13)
   const CLUSTER_LABELS: Record<Cluster, string> = {
@@ -91,6 +109,16 @@
         type: 'line',
         source: 'zones',
         paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.3, 14, 1] },
+      },
+      firstSymbol,
+    )
+    m.addLayer(
+      {
+        id: 'zones-focus',
+        type: 'line',
+        source: 'zones',
+        filter: ['in', ['get', 'zone_id'], ['literal', []]],
+        paint: { 'line-color': '#1b1b1b', 'line-width': 2.5 },
       },
       firstSymbol,
     )
@@ -157,8 +185,23 @@
     if (!map || !styleReady || !indicator || !classes || !zones) return
     if (!map.getLayer('zones-fill')) return
     const expression =
-      layer === 'lisa' ? lisaColourExpression(`lisa_${indicator}`) : fillColourExpression(indicator, classes)
+      layer === 'lisa'
+        ? lisaColourExpression(`lisa_${indicator}`)
+        : layer === 'extra'
+          ? extraDistanceExpression()
+          : fillColourExpression(indicator, classes)
     map.setPaintProperty('zones-fill', 'fill-color', expression as ExpressionSpecification)
+  })
+
+  // Story focus: outline the zones and fly to them (or to the whole city).
+  $effect(() => {
+    if (!map || !styleReady || !zones || !map.getLayer('zones-focus')) return
+    const ids = focus ?? []
+    map.setFilter('zones-focus', ['in', ['get', 'zone_id'], ['literal', ids]])
+    if (focus === undefined) return
+    const features = ids.length ? zones.features.filter((f) => ids.includes(f.properties.zone_id)) : zones.features
+    const bounds = featureBounds(features)
+    if (bounds) map.fitBounds(bounds, { padding, duration: 1800, maxZoom: 13.5 })
   })
 
   $effect(() => {

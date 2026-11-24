@@ -49,6 +49,24 @@ export function lisaColourExpression(property: string): unknown[] {
   return match
 }
 
+// Extra distance to the assigned centre over the nearest one (section 1.8), in
+// metres: class lower bounds and their colours. 0 means the assigned centre is
+// the nearest one.
+export const EXTRA_DISTANCE_CLASSES: { from: number; colour: string }[] = [
+  { from: 0, colour: '#e8e8e8' },
+  { from: 1, colour: '#fdd49e' },
+  { from: 250, colour: '#fc8d59' },
+  { from: 500, colour: '#d7301f' },
+  { from: 1000, colour: '#7f0000' },
+]
+
+/** MapLibre expression colouring the extra distance `extra_distance_m`. */
+export function extraDistanceExpression(): unknown[] {
+  const step: unknown[] = ['step', ['coalesce', ['get', 'extra_distance_m'], 0], EXTRA_DISTANCE_CLASSES[0].colour]
+  for (const c of EXTRA_DISTANCE_CLASSES.slice(1)) step.push(c.from, c.colour)
+  return step
+}
+
 // Fill opacity used when areas are not faded by density.
 export const FILL_OPACITY = 0.75
 

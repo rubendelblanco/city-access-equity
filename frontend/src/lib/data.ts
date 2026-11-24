@@ -7,8 +7,9 @@ export type Decay = 'binary' | 'gaussian'
 export type Method = '3sfca' | '2sfca' | 'official'
 /** Spatial unit shown on the map: neighbourhoods or census sections (D15). */
 export type Unit = 'zones' | 'sections'
-/** What the map colours: the accessibility index or its LISA clusters (D16). */
-export type Layer = 'access' | 'lisa'
+/** What the map colours: the accessibility index, its LISA clusters (D16) or the
+ * extra distance to the assigned centre over the nearest one (section 1.8). */
+export type Layer = 'access' | 'lisa' | 'extra'
 export type Cluster = 'high-high' | 'low-low' | 'high-low' | 'low-high' | 'not_significant'
 
 interface UnitProperties {

@@ -1,10 +1,15 @@
 <script lang="ts">
+  import AgeTable from './lib/AgeTable.svelte'
   import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay, type Layer, type Method, type Unit } from './lib/data'
   import IncomeChart from './lib/IncomeChart.svelte'
+  import ExtraDistanceLegend from './lib/ExtraDistanceLegend.svelte'
   import Legend from './lib/Legend.svelte'
   import LisaLegend from './lib/LisaLegend.svelte'
   import MapView from './lib/MapView.svelte'
   import { quantileClasses } from './lib/scale'
+  import { DEFAULT_INDICATOR, focusZoneIds } from './lib/story'
+  import StoryCard from './lib/StoryCard.svelte'
+  import { STORIES } from './stories'
 
   // User-facing text stays in Spanish (D13)
   const CITY = 'madrid'
@@ -26,7 +31,11 @@
   const LAYER_LABELS: Record<Layer, string> = {
     access: 'Accesibilidad',
     lisa: 'Agrupaciones espaciales (LISA)',
+    extra: 'Distancia de más al centro asignado',
   }
+  // Remembers that this browser has already seen the story (a convenience only).
+  const STORY_SEEN_KEY = `story-seen-${CITY}`
+  const steps = STORIES[CITY]
 
   let data: CityData | undefined = $state()
   let loadError = $state('')
@@ -37,16 +46,65 @@
   let layer: Layer = $state('access')
   let fadeByDensity = $state(true)
 
+  let storyOpen = $state(false)
+  let storyIndex = $state(0)
+  let saved: { method: Method; decay: Decay; threshold: number; unit: Unit; layer: Layer } | undefined
+  let mapWidth = $state(0)
+  let mapHeight = $state(0)
+
   $effect(() => {
     loadCityData(CITY)
       .then((d) => {
         data = d
         ;({ method, decay, threshold } = parseIndicator(d.summary.default))
+        if (steps && !storySeen()) openStory()
       })
       .catch((e: unknown) => {
         loadError = `No se han podido cargar los datos (${String(e)}). ¿Has ejecutado el pipeline?`
       })
   })
+
+  function storySeen(): boolean {
+    try {
+      return localStorage.getItem(STORY_SEEN_KEY) === '1'
+    } catch {
+      return false
+    }
+  }
+
+  function openStory() {
+    saved = { method, decay, threshold, unit, layer }
+    storyIndex = 0
+    storyOpen = true
+  }
+
+  function closeStory() {
+    storyOpen = false
+    if (saved) ({ method, decay, threshold, unit, layer } = saved)
+    try {
+      localStorage.setItem(STORY_SEEN_KEY, '1')
+    } catch {
+      // Storage may be unavailable (private mode); the story just shows again.
+    }
+  }
+
+  // Each step sets what the map shows.
+  $effect(() => {
+    if (!storyOpen || !data || !steps) return
+    const view = steps[storyIndex].view
+    const key = view.indicator === DEFAULT_INDICATOR ? data.summary.default : view.indicator
+    ;({ method, decay, threshold } = parseIndicator(key))
+    unit = view.unit
+    layer = view.layer
+  })
+
+  let focus = $derived(storyOpen && data && steps ? focusZoneIds(steps[storyIndex], data) : undefined)
+  // Keep framed zones clear of the story card: on the left on wide screens, at the bottom on narrow ones.
+  let padding = $derived(
+    mapWidth > 700
+      ? { top: 50, right: 60, bottom: 50, left: 410 }
+      : { top: 30, right: 30, bottom: Math.round(mapHeight * 0.58), left: 30 },
+  )
 
   let indicator = $derived(indicatorKey(method, decay, threshold))
   let shown = $derived(data ? (unit === 'zones' ? data.zones : data.sections) : undefined)
@@ -57,17 +115,6 @@
   const format = new Intl.NumberFormat('es-ES')
   const formatPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
   const formatSigned = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3, signDisplay: 'exceptZero' })
-  const formatSignedPercent = new Intl.NumberFormat('es-ES', {
-    style: 'percent',
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-  })
-
-  function ageLabel(first: number, last: number | null): string {
-    if (last === null) return `${first} años o más`
-    if (first === 0) return `Menores de ${last + 1}`
-    return `De ${first} a ${last} años`
-  }
 </script>
 
 <main>
@@ -80,13 +127,13 @@
       <p>Cargando…</p>
     {:else}
       {@const s = data.summary}
-      <p class="intro">
-        Índice de accesibilidad: médicos de los centros de salud (medicina de familia y pediatría) disponibles por cada 10 000 habitantes, teniendo en cuenta
-        la distancia a pie y la población que compite por cada centro. Con el modelo con competencia, cada persona se reparte entre
-        los centros que tiene cerca en lugar de contar entera en todos. Se calcula por sección censal; el valor de
-        cada barrio es la media de sus secciones ponderada por población. El modelo «oficial» no usa la distancia: reparte los
-        médicos de cada centro entre la población de las zonas básicas de salud que tiene asignadas.
-      </p>
+      <p class="intro">Médicos de los centros de salud públicos a un paseo, por cada 10 000 habitantes.</p>
+
+      {#if steps}
+        <button class="story-button" onclick={openStory} disabled={storyOpen}>
+          ▶ Entender el mapa <small>({steps.length} pasos)</small>
+        </button>
+      {/if}
 
       <fieldset>
         <legend>Qué mostrar</legend>
@@ -94,10 +141,6 @@
           <label><input type="radio" bind:group={layer} value={key} /> {label}</label>
         {/each}
       </fieldset>
-
-      <label class="check">
-        <input type="checkbox" bind:checked={fadeByDensity} /> Atenuar las zonas poco pobladas
-      </label>
 
       <fieldset>
         <legend>Unidad en el mapa</legend>
@@ -127,120 +170,119 @@
         {/each}
       </fieldset>
 
+      <label class="check">
+        <input type="checkbox" bind:checked={fadeByDensity} /> Atenuar las zonas poco pobladas
+      </label>
+
       {#if layer === 'lisa'}
         <LisaLegend counts={s.lisa_clusters[unit][indicator]} unitLabel={UNIT_PLURAL[unit]} />
+      {:else if layer === 'extra'}
+        <ExtraDistanceLegend />
       {:else if classes}
         <Legend {classes} />
       {/if}
 
-      <dl>
-        <dt>Desigualdad (Gini ponderado)</dt>
+      <dl class="key">
+        <dt>Desigualdad (Gini, de 0 a 1)</dt>
+        <dd>{s.gini.sections[indicator]?.toFixed(2)} por sección · {s.gini.zones[indicator]?.toFixed(2)} por barrio</dd>
+        <dt>Sin ningún centro a su alcance</dt>
         <dd>
-          {s.gini.sections[indicator]?.toFixed(3)} por sección · {s.gini.zones[indicator]?.toFixed(3)} por barrio
-        </dd>
-        <dt>Autocorrelación espacial (I de Moran)</dt>
-        <dd>
-          {s.moran.sections[indicator]?.i.toFixed(3)} por sección · {s.moran.zones[indicator]?.i.toFixed(3)} por barrio
-          <small>(p ≤ {Math.max(s.moran.sections[indicator]?.p_value, s.moran.zones[indicator]?.p_value).toFixed(3)})</small>
-          <br />
-          <small>
-            Robustez, sobre log(1 + A): {s.moran.sections[indicator]?.log.i.toFixed(3)} por sección ·
-            {s.moran.zones[indicator]?.log.i.toFixed(3)} por barrio. La zona más influyente aporta el
-            {formatPercent.format(s.moran.sections[indicator]?.max_influence)} (sección) y el
-            {formatPercent.format(s.moran.zones[indicator]?.max_influence)} (barrio) de la varianza.
-          </small>
-        </dd>
-        <dt>Validación con la población asignada</dt>
-        <dd>
-          Correlación de rangos entre la demanda de cada modelo y la población asignada a cada centro, con esta distancia y este peso:
-          {s.validation.indicators[indicatorKey('3sfca', decay, threshold)]?.demand.spearman.toFixed(2)} con competencia (3SFCA) ·
-          {s.validation.indicators[indicatorKey('2sfca', decay, threshold)]?.demand.spearman.toFixed(2)} clásico (2SFCA) ·
-          {s.validation.nearest.spearman.toFixed(2)} asignando cada sección a su centro más cercano
-          <small>({s.validation.centres} centros con dato del SERMAS)</small>
-        </dd>
-        {#if s.income}
-          {@const income = s.income.measures[s.income.main]}
-          {@const robust = Object.entries(s.income.measures).find(([key]) => key !== s.income?.main)?.[1]}
-          {@const byIncome = income.indicators[indicator]}
-          {@const q = byIncome.quantile_means}
-          <dt>Acceso según la renta de la sección</dt>
-          <dd>
-            Médicos por 10 000 hab. en cada quinto de la población, ordenada de menor a mayor renta
-            <small>(mediana por unidad de consumo, INE {s.income.year})</small>:
-            <IncomeChart means={q} incomes={income.quantile_income} yLabel="Médicos / 10 000 hab." />
-            El 20 % con menos renta tiene {formatPercent.format(Math.abs(q[0] / q[q.length - 1] - 1))}
-            {q[0] >= q[q.length - 1] ? 'más' : 'menos'} acceso que el 20 % con más renta.
-            Índice de concentración: {formatSigned.format(byIncome.concentration)}
-            <small>
-              (negativo: el acceso se concentra en la población con menos renta; positivo, en la de más{robust
-                ? `; con la renta neta media por persona, ${formatSigned.format(robust.indicators[indicator].concentration)}`
-                : ''}).
-            </small>
-            <br />
-            <small>
-              Distancia media al centro más cercano, del quinto con menos renta al de más:
-              {income.distances.nearest_centre_m.quantile_means.map((d) => format.format(Math.round(d))).join(' · ')} m.
-              Sin contraste de significación (pregunta abierta 11).
-            </small>
-          </dd>
-        {/if}
-        {#if s.age_groups}
-          {@const ages = s.age_groups}
-          <dt>Acceso por edad</dt>
-          <dd>
-            <table class="ages">
-              <thead>
-                <tr><th></th><th>Acceso</th><th>Sin centro</th><th>Distancia</th></tr>
-              </thead>
-              <tbody>
-                {#each Object.values(ages.groups) as group (group.first_age)}
-                  {@const g = group.indicators[indicator]}
-                  <tr>
-                    <th>{ageLabel(group.first_age, group.last_age)}</th>
-                    <td>{formatSignedPercent.format(g.ratio - 1)}</td>
-                    <td>{formatPercent.format(g.zero_access_share)}</td>
-                    <td>{format.format(Math.round(group.distances.nearest_centre_m))} m</td>
-                  </tr>
-                {/each}
-                <tr class="total">
-                  <th>Toda la población</th>
-                  <td>—</td>
-                  <td>{formatPercent.format(ages.total.indicators[indicator].zero_access_share)}</td>
-                  <td>{format.format(Math.round(ages.total.distances.nearest_centre_m))} m</td>
-                </tr>
-              </tbody>
-            </table>
-            <small>Acceso: médicos por habitante del grupo frente a la media de toda la población, con el modelo, la distancia y el peso elegidos. Sin centro: parte del grupo sin ningún centro a su alcance. Distancia: media a pie al centro más cercano. Por sección censal.</small>
-          </dd>
-        {/if}
-        <dt>Población sin centro a su alcance</dt>
-        <dd>
-          {format.format(s.zero_access_population[indicator])}
+          {format.format(s.zero_access_population[indicator])} personas
           ({formatPercent.format(s.zero_access_population[indicator] / s.population)})
-        </dd>
-        <dt>Datos</dt>
-        <dd>
-          {format.format(s.sections)} secciones en {s.zones} barrios · {s.facilities} centros con {format.format(s.total_capacity)} médicos · padrón a {s.population_date}
         </dd>
       </dl>
 
-      <p class="note">
-        Prototipo. Distancias a pie desde el centroide de cada sección censal por la red peatonal de
-        OpenStreetMap. Médicos según la plantilla orgánica del SERMAS (plazas dotadas). No incluye centros de municipios limítrofes.
-      </p>
+      <details>
+        <summary>Más detalles</summary>
+        <p>
+          El índice cuenta los médicos (medicina de familia y pediatría) de los centros a distancia de paseo y los
+          reparte entre la población que compite por ellos. Con el modelo con competencia, cada persona se reparte
+          entre los centros que tiene cerca en lugar de contar entera en todos. Se calcula por sección censal; el valor
+          de cada barrio es la media de sus secciones ponderada por población. El modelo «oficial» no usa la distancia:
+          reparte los médicos de cada centro entre la población de las zonas básicas de salud que tiene asignadas.
+        </p>
+        <dl>
+          <dt>Autocorrelación espacial (I de Moran)</dt>
+          <dd>
+            {s.moran.sections[indicator]?.i.toFixed(3)} por sección · {s.moran.zones[indicator]?.i.toFixed(3)} por barrio
+            <small>(p ≤ {Math.max(s.moran.sections[indicator]?.p_value, s.moran.zones[indicator]?.p_value).toFixed(3)})</small>
+            <br />
+            <small>
+              Robustez, sobre log(1 + A): {s.moran.sections[indicator]?.log.i.toFixed(3)} por sección ·
+              {s.moran.zones[indicator]?.log.i.toFixed(3)} por barrio. La zona más influyente aporta el
+              {formatPercent.format(s.moran.sections[indicator]?.max_influence)} (sección) y el
+              {formatPercent.format(s.moran.zones[indicator]?.max_influence)} (barrio) de la varianza.
+            </small>
+          </dd>
+          <dt>Validación con la población asignada</dt>
+          <dd>
+            Correlación de rangos entre la demanda de cada modelo y la población asignada a cada centro, con esta
+            distancia y este peso:
+            {s.validation.indicators[indicatorKey('3sfca', decay, threshold)]?.demand.spearman.toFixed(2)} con competencia (3SFCA) ·
+            {s.validation.indicators[indicatorKey('2sfca', decay, threshold)]?.demand.spearman.toFixed(2)} clásico (2SFCA) ·
+            {s.validation.nearest.spearman.toFixed(2)} asignando cada sección a su centro más cercano
+            <small>({s.validation.centres} centros con dato del SERMAS)</small>
+          </dd>
+          {#if s.income}
+            {@const income = s.income.measures[s.income.main]}
+            {@const robust = Object.entries(s.income.measures).find(([key]) => key !== s.income?.main)?.[1]}
+            {@const byIncome = income.indicators[indicator]}
+            <dt>Acceso según la renta de la sección</dt>
+            <dd>
+              Médicos por 10 000 hab. en cada quinto de la población, de menor a mayor renta
+              <small>(mediana por unidad de consumo, INE {s.income.year})</small>:
+              <IncomeChart means={byIncome.quantile_means} incomes={income.quantile_income} yLabel="Médicos / 10 000 hab." />
+              Índice de concentración: {formatSigned.format(byIncome.concentration)}
+              <small>
+                (negativo: el acceso se concentra en la población con menos renta{robust
+                  ? `; con la renta neta media por persona, ${formatSigned.format(robust.indicators[indicator].concentration)}`
+                  : ''}). Distancia media al centro más cercano, del quinto con menos renta al de más:
+                {income.distances.nearest_centre_m.quantile_means.map((d) => format.format(Math.round(d))).join(' · ')} m.
+                Sin contraste de significación.
+              </small>
+            </dd>
+          {/if}
+          {#if s.age_groups}
+            <dt>Acceso por edad</dt>
+            <dd>
+              <AgeTable ages={s.age_groups} {indicator} />
+              <small>
+                Acceso: médicos por habitante del grupo frente a la media de toda la población. Sin centro: parte del
+                grupo sin ningún centro a su alcance. Distancia: media a pie al centro más cercano.
+              </small>
+            </dd>
+          {/if}
+          <dt>Datos</dt>
+          <dd>
+            {format.format(s.sections)} secciones en {s.zones} barrios · {s.facilities} centros con
+            {format.format(s.total_capacity)} médicos · padrón a {s.population_date}
+          </dd>
+        </dl>
+        <p class="note">
+          Prototipo. Distancias a pie desde cada sección censal por la red peatonal de OpenStreetMap. Médicos según la
+          plantilla orgánica del SERMAS (plazas dotadas). No incluye centros de municipios limítrofes.
+        </p>
+      </details>
     {/if}
   </aside>
 
-  <MapView
-    center={[-3.7038, 40.4168]}
-    zoom={10.5}
-    zones={shown}
-    centres={data?.centres}
-    {indicator}
-    {classes}
-    {layer}
-    {fadeByDensity}
-  />
+  <div class="map-area" bind:clientWidth={mapWidth} bind:clientHeight={mapHeight}>
+    <MapView
+      center={[-3.7038, 40.4168]}
+      zoom={10.5}
+      zones={shown}
+      centres={data?.centres}
+      {indicator}
+      {classes}
+      {layer}
+      {fadeByDensity}
+      {focus}
+      {padding}
+    />
+    {#if storyOpen && data && steps}
+      <StoryCard {steps} {data} {indicator} bind:index={storyIndex} onclose={closeStory} />
+    {/if}
+  </div>
 </main>
 
 <style>
@@ -257,18 +299,41 @@
     font-size: 0.9rem;
   }
 
-  h1 {
-    font-size: 1.15rem;
-    margin: 0 0 0.5rem;
+  .map-area {
+    position: relative;
+    min-height: 0;
   }
 
-  .intro,
-  .note {
+  h1 {
+    font-size: 1.15rem;
+    margin: 0 0 0.35rem;
+  }
+
+  .intro {
+    margin: 0 0 0.75rem;
     opacity: 0.8;
   }
 
-  .note {
-    font-size: 0.8rem;
+  .story-button {
+    width: 100%;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+    border: none;
+    background: #3a7ca5;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .story-button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .story-button small {
+    font-weight: 400;
+    opacity: 0.85;
   }
 
   fieldset {
@@ -286,6 +351,11 @@
     display: block;
   }
 
+  .check {
+    display: block;
+    margin: 0 0 0.75rem;
+  }
+
   dl {
     margin: 1rem 0;
   }
@@ -298,36 +368,22 @@
     margin: 0 0 0.5rem;
   }
 
-  .check {
-    display: block;
-    margin: -0.25rem 0 0.75rem;
+  details {
+    border-top: 1px solid rgb(127 127 127 / 0.25);
+    padding-top: 0.5rem;
   }
 
-  .ages {
-    border-collapse: collapse;
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  details > p {
+    opacity: 0.8;
+  }
+
+  .note {
     font-size: 0.8rem;
-    margin: 0.25rem 0;
-  }
-
-  .ages th,
-  .ages td {
-    padding: 0.1rem 0.3rem;
-    text-align: right;
-    vertical-align: bottom;
-  }
-
-  .ages thead th {
-    font-weight: 400;
-    opacity: 0.75;
-  }
-
-  .ages tbody th {
-    text-align: left;
-    font-weight: 400;
-  }
-
-  .ages .total {
-    border-top: 1px solid rgb(127 127 127 / 0.35);
   }
 
   .error {
@@ -337,12 +393,13 @@
   @media (max-width: 700px) {
     main {
       grid-template-columns: 1fr;
-      grid-template-rows: auto 60vh;
+      grid-template-rows: 70vh auto;
     }
 
     aside {
       border-right: none;
-      border-bottom: 1px solid rgb(127 127 127 / 0.25);
+      border-top: 1px solid rgb(127 127 127 / 0.25);
+      order: 2;
     }
   }
 </style>
