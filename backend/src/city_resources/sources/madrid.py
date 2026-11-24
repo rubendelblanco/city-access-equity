@@ -8,6 +8,7 @@ docs/datos.md.
 import re
 import unicodedata
 import zipfile
+from importlib import resources
 from pathlib import Path
 
 import geopandas as gpd
@@ -57,6 +58,11 @@ ASSIGNED_POPULATION_BANDS = [
     "Población asignada 14-64 años",
     "Población asignada igual o mayor de 65 años",
 ]
+# Hand-built table: which health centre serves each zona básica de salud
+# (docs/datos.md, D21). Lives next to the city configuration.
+HEALTH_ZONES_TABLE = "madrid_health_zones.csv"
+HEALTH_ZONE_EVIDENCE = {"name", "location", "population", "unresolved"}
+HEALTH_ZONE_CONFIDENCE = {"high", "medium", "low", ""}
 POPULATION_COLUMNS = [
     "ESPANOLESHOMBRES",
     "ESPANOLESMUJERES",
@@ -125,14 +131,88 @@ def load_sections(city: CityConfig, raw_dir: Path) -> gpd.GeoDataFrame:
     )
 
 
-def _read_zipped_shapefile(zip_path: Path, city: CityConfig) -> gpd.GeoDataFrame:
+def load_health_zones(
+    city: CityConfig, raw_dir: Path, centres: gpd.GeoDataFrame
+) -> tuple[gpd.GeoDataFrame, pd.DataFrame]:
+    """Zonas básicas de salud that cover the city, and the centre serving each one (D21).
+
+    Returns (zones, links):
+    - zones: zone_code, zone_name, population (padrón in the file), geometry
+      (metric CRS), only the zones that overlap the city;
+    - links: zone_code, facility_id, evidence, confidence, one row per zone and
+      serving centre. A zone may be served by several centres, a centre may serve
+      several zones, and unresolved zones have no row.
+    """
+    zones = _read_zipped_shapefile(
+        raw_dir / city.sources["health_zones"].file, city, encoding="utf-8"
+    )
+    zones = gpd.GeoDataFrame(
+        {
+            "zone_code": zones["codigo_geo"].astype(str),
+            "zone_name": zones["zona_basic"].str.strip(),
+            "population": zones["pob_pad19"].astype(int),
+        },
+        geometry=zones.geometry,
+        crs=zones.crs,
+    )
+    table = read_health_zone_table()
+    zones = zones[zones["zone_code"].isin(table["zone_code"])].reset_index(drop=True)
+    missing_zones = set(table["zone_code"]) - set(zones["zone_code"])
+    if missing_zones:
+        raise ValueError(f"Health zones in the table but not in the boundaries: {missing_zones}")
+    names = dict(zip(zones["zone_code"], zones["zone_name"], strict=True))
+    wrong = table[table["zone_code"].map(names) != table["zone_name"]]
+    if not wrong.empty:
+        raise ValueError(
+            f"Health zone names do not match the boundaries: {wrong['zone_code'].tolist()}"
+        )
+
+    linked = table[table["evidence"] != "unresolved"]
+    ids = dict(zip(centres["name"], centres["facility_id"], strict=True))
+    unknown = sorted(set(linked["centre_name"]) - set(ids))
+    if unknown:
+        raise ValueError(f"Centres in the health zone table not found: {unknown}")
+    unlinked = sorted(set(ids) - set(linked["centre_name"]))
+    if unlinked:
+        raise ValueError(f"Centres without a health zone: {unlinked}")
+    links = linked.assign(facility_id=linked["centre_name"].map(ids))
+    return zones, links[["zone_code", "facility_id", "evidence", "confidence"]].reset_index(
+        drop=True
+    )
+
+
+def read_health_zone_table() -> pd.DataFrame:
+    """The hand-built zone -> centre table, with its format checked."""
+    path = resources.files("city_resources.cities") / HEALTH_ZONES_TABLE
+    table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+    columns = ["zone_code", "zone_name", "centre_name", "evidence", "confidence", "note"]
+    if list(table.columns) != columns:
+        raise ValueError(f"Health zone table must have columns {columns}")
+    if not table["evidence"].isin(HEALTH_ZONE_EVIDENCE).all():
+        raise ValueError("Unknown evidence value in the health zone table")
+    if not table["confidence"].isin(HEALTH_ZONE_CONFIDENCE).all():
+        raise ValueError("Unknown confidence value in the health zone table")
+    unresolved = table["evidence"] == "unresolved"
+    if (table.loc[unresolved, "centre_name"] != "").any() or (
+        table.loc[~unresolved, "centre_name"] == ""
+    ).any():
+        raise ValueError("Only unresolved zones may (and must) have no centre")
+    if table.duplicated(["zone_code", "centre_name"]).any():
+        raise ValueError("Duplicated zone and centre pair in the health zone table")
+    return table
+
+
+def _read_zipped_shapefile(
+    zip_path: Path, city: CityConfig, *, encoding: str = "latin1"
+) -> gpd.GeoDataFrame:
     # Text attributes of the geoportal shapefiles have broken encoding (mixed
-    # bytes, .cpg claims UTF-8), so callers only use codes and geometry.
+    # bytes, .cpg claims UTF-8), so callers only use codes and geometry. Other
+    # shapefiles pass their real encoding.
     target = zip_path.with_suffix("")
     with zipfile.ZipFile(zip_path) as archive:
         archive.extractall(target)
     shp = next(target.rglob("*.shp"))
-    return gpd.read_file(shp, encoding="latin1").to_crs(city.metric_crs)
+    return gpd.read_file(shp, encoding=encoding).to_crs(city.metric_crs)
 
 
 def _load_zone_names(path: Path) -> pd.DataFrame:

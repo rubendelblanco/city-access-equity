@@ -121,6 +121,10 @@
             `Población: ${formatInteger.format(p.population)} (${formatInteger.format(p.density)} hab./km²)<br>` +
             `Accesibilidad: ${formatNumber.format(Number(p[indicator as `access_${string}`]))} médicos / 10 000 hab.<br>` +
             (isSection ? `Centro más cercano: ${distance}` : `Distancia media al centro más cercano: ${distance}`) +
+            (p.assigned_centre_m == null
+              ? ''
+              : `<br>${isSection ? 'Centro asignado' : 'Distancia media al centro asignado'}: ${formatInteger.format(p.assigned_centre_m)} m` +
+                (p.extra_distance_m && p.extra_distance_m > 0 ? ` (${formatInteger.format(p.extra_distance_m)} m más)` : '')) +
             `<br>Agrupación LISA: ${CLUSTER_LABELS[p[`lisa_${indicator}` as `lisa_${string}`]] ?? '—'}`,
         )
         .addTo(m)

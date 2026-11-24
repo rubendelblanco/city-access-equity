@@ -138,6 +138,24 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
   - El nombre de la columna de valores lleva el año («Resultado 2025»), y la URL también: al cambiar de año hay que actualizar la configuración.
   - La población asignada de los 128 centros suma 3 476 819 personas, el 98,3 % del padrón; la diferencia se explica por Butarque, por residentes asignados a centros de otros municipios y por la distinta fecha de referencia.
 
+### Zonas básicas de salud (límites)
+- **Estado:** en uso: indicador de acceso según la asignación oficial (`metodologia.md`, sección 1.8), con la tabla zona–centro de [D21](decisiones.md#d21)
+- **Qué contiene:** los polígonos de las 286 zonas básicas de salud (ZBS) de la Comunidad de Madrid, con su nombre, su código y la población del padrón. Cada persona tiene asignado el centro de salud de la zona en la que vive, así que permitiría saber a qué centro va cada sección censal sin suponerlo con un modelo.
+- **Proveedor:** Comunidad de Madrid (Consejería de Sanidad, D. G. de Salud Pública; geometrías de la D. G. de Economía, Estadística). Se publican como anexo de los datos de COVID-19 por zona básica.
+- **URL exacta del dataset:** hay dos versiones:
+  - 2019: https://datos.comunidad.madrid/dataset/924044d0-b75e-402c-8c13-96ace11da0ff/resource/79a88736-b7c9-44e9-aca4-3b1d145ec5f0/download/zonas_basicas_salud.zip (dataset `covid19_tia_zonas_basicas_salud`, licencia CC BY 4.0).
+  - 2021, la más reciente: https://datos.comunidad.madrid/dataset/0fb0c380-477c-4396-b2d1-f0f2ed90bb38/resource/8c510ba5-fb50-4237-a6db-08be69159b8e/download/zonas_basicas_salud_21_60ymas.zip (dataset `covid19_tia_zonas_basicas_salud_60ymas`, población a 1 de enero de 2021).
+- **Formato:** shapefile en ZIP, en EPSG:25830, el mismo sistema que usamos. Campos: `codigo_geo`, `cod_zbs`, `zona_basic` (nombre) y `pob_pad19` (en la versión de 2021 se llama igual, aunque la población es de 2021).
+- **Licencia:** la versión de 2019, CC BY 4.0. La de 2021 figura con la «Licencia de datos abiertos» del Consorcio Regional de Transportes, que parece un error del catálogo; hay que confirmarla antes de publicar nada con ella.
+- **Granularidad / cobertura:** zona básica de salud; toda la Comunidad. 136 zonas tocan el término municipal de Madrid. Dos de ellas son mayoritariamente de otro municipio (Pozuelo-Estación y Rivas-1º de Mayo): atienden a parte de la población de Madrid, lo que es el efecto borde (pregunta abierta 5 de `metodologia.md`).
+- **Problemas conocidos:**
+  - **No dice qué centro atiende cada zona.** El nombre de la zona no suele coincidir con el del centro: 94 de los 129 centros coinciden por nombre, y en el resto la zona lleva el nombre del barrio y el centro el de una calle o una persona («Pilar» y Barrio del Pilar, «Prosperidad» y Santa Hortensia). Se ha construido a mano una tabla de equivalencias, `backend/src/city_resources/cities/madrid_health_zones.csv` ([D21](decisiones.md#d21)), con la evidencia y la confianza de cada fila. Ni las fichas por zona del Instituto de Estadística (`zbs13_*.pdf`, que son mapas) ni el Decreto 52/2010 (la versión publicada no incluye el anexo con las zonas) traen esta relación.
+  - **El shapefile está en UTF-8**, a diferencia de los del geoportal municipal; se lee con esa codificación.
+  - **Los centros no siempre están dentro de su zona.** Muchos están en el límite, así que el cruce por posición falla: en la versión de 2021, 13 zonas contienen dos o tres centros y otras quedan sin ninguno.
+  - **Hay zonas sin centro propio.** Unas 12 zonas de Madrid no tienen un centro con su nombre ni en el fichero municipal ni en el Observatorio de Resultados (Acacias, Antonio Leyva, Estrella, General Moscardó, La Elipa, Monforte de Lemos, Montecarmelo, Méndez Álvaro, Peña Prieta, Quinta de los Molinos, Simancas, Valderribas). En toda la Comunidad hay 286 zonas y 264 centros en el Observatorio, así que algunas zonas se atienden desde un centro de otra zona o desde un consultorio. Hay que averiguar cuál.
+  - **Puede estar desactualizada.** La geometría más reciente es de 2021; desde entonces pueden haberse creado o redibujado zonas (por ejemplo, la de Butarque).
+  - **Encaje con las secciones censales:** 66 de las 2 462 secciones (96 000 habitantes) quedan repartidas entre dos zonas (menos del 95 % de su superficie en una), así que habría que asignarlas por mayor superficie o repartir su población.
+
 ### Hospitales
 - **Estado:** candidata (pregunta abierta 8 en `metodologia.md`)
 - **Qué contiene:** la categoría `HospitalesClinicasSanatorios` del mismo fichero que los centros de salud (`212769-0-atencion-medica`): 53 registros con coordenadas.

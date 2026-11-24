@@ -141,6 +141,28 @@ $$\sum_i P_i A_i = \sum_j R_j \sum_i P_i\, G_{ij}\, W(d_{ij}) = \sum_j R_j\, D_j
 
 Las dos versiones se calculan siempre. El **3SFCA es el indicador principal**, y el 2SFCA se mantiene como comparación.
 
+### 1.8 Acceso según la asignación oficial
+
+El 2SFCA y el 3SFCA miden el acceso **potencial**: lo que habría si cada persona pudiera usar los centros que tiene cerca. En la realidad, cada persona tiene asignado el centro de su zona básica de salud. Este indicador mide el acceso que da esa asignación, usando la tabla zona–centro de [D21](decisiones.md#d21). No tiene umbral, decaimiento ni ningún otro parámetro.
+
+**Asignación de cada sección.** Cada sección censal $i$ pertenece a la zona básica que contiene su punto representativo (un punto interior del polígono). Las zonas y los centros se enlazan según la tabla, en la que una zona puede tener varios centros y un centro varias zonas.
+
+**Grupos.** Si dos centros comparten una zona, o un centro atiende a dos zonas, su población y sus médicos no se pueden separar con los datos disponibles. Por eso se forman **grupos**: las componentes conexas del grafo bipartito que une zonas y centros. Casi todos los grupos son una zona con su centro; algunos reúnen dos o tres de cada.
+
+**Indicador.** Para una sección $i$ del grupo $g(i)$:
+
+$$A_i^{\text{oficial}} = \frac{\sum_{j \in g(i)} S_j}{\sum_{k \in g(i)} P_k}$$
+
+Son los médicos del grupo por habitante del grupo: todas las secciones de un grupo tienen el mismo valor. La oferta se conserva, como en las secciones 1.3 y 1.7: $\sum_i P_i A_i^{\text{oficial}} = \sum_j S_j$.
+
+**Zonas sin resolver** (1,1 % de la población, [D21](decisiones.md#d21)). Sus secciones se asignan al grupo de su centro más cercano por la red. Es una aproximación y se indica en los resultados.
+
+**Distancia al centro asignado.** Para cada sección, $d_i^{\text{asig}}$ es la distancia por la red al más cercano de los centros de su grupo, y $\Delta_i = d_i^{\text{asig}} - \min_j d_{ij}$ es la **distancia de más** que recorre por ir a su centro asignado en lugar de al más cercano. $\Delta_i > 0$ señala secciones a las que la frontera de la zona manda a un centro que no es el más próximo: candidatas a revisar en una reasignación.
+
+**Qué mide y qué no.** Mide la oferta por persona dentro de la organización real, no la cercanía: una sección lejos de su centro tiene el mismo valor que una que está al lado. Por eso se presenta junto a la distancia al centro asignado y al 3SFCA. Como la plantilla se dimensiona según la población asignada ([D19](decisiones.md#d19)), se espera que este indicador varíe poco entre grupos: si es así, la desigualdad de acceso viene de la geografía, no del reparto de médicos.
+
+No se valida contra la población asignada, porque la tabla zona–centro se construyó en parte con ese mismo dato ([D21](decisiones.md#d21)).
+
 ---
 
 ## 2. Desigualdad
@@ -254,6 +276,21 @@ Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gin
 ## Hallazgos del prototipo (centros de salud, Madrid)
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
+
+### Acceso según la asignación oficial (2026-11-24, [D21](decisiones.md#d21))
+
+Indicador de la sección 1.8, con la tabla zona–centro. 37 510 personas (1,1 %) están en zonas sin resolver y se asignan al grupo de su centro más cercano.
+
+| | Asignación oficial | 3SFCA (gaussiano, 1500 m) |
+|---|---|---|
+| Gini por sección / por barrio | 0,110 / 0,094 | 0,281 / 0,142 |
+| I de Moran por sección / por barrio | 0,807 / 0,203 ($p = 0{,}001$) | 0,625 / −0,023 |
+| Médicos por 10 000 hab. (percentiles 5, 50 y 95, por población) | 4,3 · 6,7 · 8,7 | — |
+
+- **Dentro de la organización oficial, los médicos están bastante bien repartidos.** El Gini por sección es 0,110, menos de la mitad que con el 3SFCA (0,281). Confirma lo que adelantaba la validación: la plantilla se dimensiona según la población asignada, y casi toda la desigualdad que mide el 3SFCA viene de la geografía (dónde están los centros respecto a la población), no del número de médicos por paciente. Aun así, entre el 5 % peor y el 5 % mejor servido hay el doble de médicos por habitante (4,3 frente a 8,7). La diferencia con la validación (variación del 15 %) se explica porque aquí la población es la del padrón y allí la de tarjeta sanitaria.
+- **Los dos indicadores miden cosas distintas.** Su correlación de rangos por sección es solo 0,21. Uno dice cuántos médicos hay por persona en tu centro; el otro, cuánta oferta tienes cerca compitiendo con tus vecinos. Hay que presentarlos juntos.
+- **El I de Moran por sección está inflado por construcción.** Todas las secciones de un grupo tienen el mismo valor, así que son vecinas parecidas por definición. El I por barrio (0,203, significativo) es más informativo: los barrios con pocos médicos por persona asignada tienden a estar juntos, a diferencia de lo que pasa con el 3SFCA.
+- **Distancia de más por la frontera de la zona.** El 26 % de la población tiene asignado un centro que no es el más cercano; para el 13,2 % la diferencia supera los 250 m, para el 6,3 % (224 000 personas) los 500 m y para el 1,8 % (63 000) 1 km. La mediana, ponderada por población, es de 734 m al centro asignado frente a 682 m al más cercano. Donde más población recorre más de 500 m de más: Lucero (Latina), El Goloso (Fuencarral), Marroquina (Moratalaz), Valdefuentes (Hortaleza), El Salvador (San Blas), Bellas Vistas (Tetuán) y Butarque (Villaverde). Son candidatos a revisar en una reasignación, aunque parte puede ser un artefacto de la tabla o de límites de 2021 desactualizados (Butarque tiene centro nuevo desde entonces).
 
 ### Con 3SFCA como indicador principal (2026-11-24, [D20](decisiones.md#d20))
 

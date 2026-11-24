@@ -15,6 +15,7 @@
   const METHOD_LABELS: Record<Method, string> = {
     '3sfca': 'Con competencia entre centros (3SFCA)',
     '2sfca': 'Clásico, sin competencia (2SFCA)',
+    official: 'Según la zona básica asignada (oficial)',
   }
   const UNIT_LABELS: Record<Unit, string> = {
     zones: 'Barrio',
@@ -70,7 +71,8 @@
         Índice de accesibilidad: médicos de los centros de salud (medicina de familia y pediatría) disponibles por cada 10 000 habitantes, teniendo en cuenta
         la distancia a pie y la población que compite por cada centro. Con el modelo con competencia, cada persona se reparte entre
         los centros que tiene cerca en lugar de contar entera en todos. Se calcula por sección censal; el valor de
-        cada barrio es la media de sus secciones ponderada por población.
+        cada barrio es la media de sus secciones ponderada por población. El modelo «oficial» no usa la distancia: reparte los
+        médicos de cada centro entre la población de las zonas básicas de salud que tiene asignadas.
       </p>
 
       <fieldset>
@@ -98,14 +100,14 @@
         {/each}
       </fieldset>
 
-      <fieldset>
+      <fieldset disabled={method === 'official'}>
         <legend>Distancia máxima a pie</legend>
         {#each THRESHOLDS as t (t)}
           <label><input type="radio" bind:group={threshold} value={t} /> {format.format(t)} m</label>
         {/each}
       </fieldset>
 
-      <fieldset>
+      <fieldset disabled={method === 'official'}>
         <legend>Peso de la distancia</legend>
         {#each Object.entries(DECAY_LABELS) as [key, label] (key)}
           <label><input type="radio" bind:group={decay} value={key} /> {label}</label>

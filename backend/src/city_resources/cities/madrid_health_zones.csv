@@ -1,0 +1,147 @@
+zone_code,zone_name,centre_name,evidence,confidence,note
+001,Abrantes,Centro de Salud Abrantes,name,high,
+002,Acacias,Centro de Salud Paseo Imperial,population,medium,zone without its own centre; the centre's surplus is larger than it
+003,Adelfas,Centro de Salud Adelfas,name,high,
+004,Alameda,Centro de Salud Alameda,name,high,
+005,Alameda de Osuna,Centro de Salud Alameda de Osuna,name,high,
+007,Alcalá de Guadaira,Centro de Salud Alcalá de Guadaira,name,high,
+009,Alcocer,Centro de Salud Potes,location,high,centre located inside the zone
+012,Almendrales,Centro de Salud Almendrales,name,high,
+014,Alpes,Centro de Salud Los Alpes,location,high,centre located inside the zone
+015,Andrés Mellado,Centro de Salud Andrés Mellado,name,high,
+016,Ángela Uriarte,Centro de Salud Ángela Uriarte,name,high,
+017,Antonio Leyva,,unresolved,,no neighbouring centre has a matching surplus
+018,Aquitania,Centro de Salud Aquitania,name,high,
+020,Aravaca,Centro de Salud Aravaca,name,high,
+023,Argüelles,Centro de Salud Argüelles,name,high,
+023,Argüelles,Centro de Salud Ventura Rodríguez,population,high,shares the zone with Argüelles (together 109% of its population)
+025,Barajas,Centro de Salud Barajas,name,high,
+028,Baviera,Centro de Salud Baviera,name,high,
+029,Benita de Ávila,Centro de Salud Benita Ávila,location,high,centre located inside the zone
+032,Buenavista,Centro de Salud Guayaba,population,high,zone without its own centre; the centre is located in it and its surplus matches
+034,Bustarviejo,Centro de Salud Bustarviejo,name,high,
+035,Butarque,Centro de Salud Butarque,name,high,
+037,Campamento,Centro de Salud Campamento,name,high,
+039,Campo de la Paloma,Centro de Salud Campo de la Paloma,name,high,
+040,Canal de Panamá,Centro de Salud Canal de Panamá,name,high,
+041,Canillejas,Centro de Salud Canillejas,name,high,
+042,Carabanchel Alto,Centro de Salud Carabanchel Alto,name,high,
+043,Caramuel,Centro de Salud Caramuel,name,high,
+045,Casa de Campo,Centro de Salud Casa de Campo,name,high,
+046,Castelló,Centro de Salud Castelló,name,high,
+048,Cea Bermúdez,Centro de Salud Cea Bermúdez,name,high,
+050,Chopera,Centro de Salud Cáceres,location,high,centre located inside the zone
+050,Chopera,Centro de Salud Párroco Julio Morate,location,high,centre located inside the zone
+053,Ciudad de los Periodistas,Centro de Salud Ciudad de los Periodistas,name,high,
+060,Comillas,Centro de Salud Comillas,name,high,
+061,Cortes,Centro de Salud Las Cortes,location,high,centre located inside the zone
+065,Daroca,Centro de Salud Daroca,name,high,
+068,Doctor Cirajas,Centro de Salud Doctor Cirajas,name,high,
+075,El Espinillo,Centro de Salud el Espinillo,name,high,
+080,El Pardo,Centro de Salud El Pardo,name,high,
+083,Eloy Gonzalo,Centro de Salud Eloy Gonzalo,name,high,
+084,Embajadores,Centro de Salud Delicias,population,medium,"located inside the zone; with Embajadores, 117% of its population"
+084,Embajadores,Centro de Salud Embajadores,name,high,
+085,Ensanche Vallecas,Centro de Salud Ensanche de Vallecas,location,high,centre located inside the zone
+086,Entrevías,Centro de Salud Entrevías,name,high,
+087,Espronceda,Centro de Salud Espronceda,name,high,
+088,Estrecho de Corea,Centro de Salud Estrecho de Corea,name,high,
+089,Estrella,Centro de Salud Arroyo Medialegua,population,low,zone without its own centre; weak population evidence
+091,Federica Montseny,Centro de Salud Federica Montseny,name,high,
+094,Fuencarral,Centro de Salud Fuencarral,name,high,
+096,Fuentelarreina,Centro de Salud Fuentelarreina,name,high,
+098,Gandhi,Centro de Salud Gandhi,name,high,
+099,García Noblejas,Centro de Salud García Noblejas,name,high,
+100,General Fanjul,Centro de Salud General Fanjul,name,high,
+101,General Moscardó,Centro de Salud Infanta Mercedes,population,high,zone without its own centre; the centre's surplus matches it
+102,General Oráa,Centro de Salud Lagasca,location,high,centre located inside the zone
+103,General Ricardos,Centro de Salud General Ricardos,name,high,
+105,Goya,Centro de Salud Goya,name,high,
+109,Guayaba,Centro de Salud Guayaba,name,high,
+110,Guzmán el Bueno,Centro de Salud Guzmán el Bueno,name,high,
+113,Ibiza,Centro de Salud Ibiza,name,high,
+114,Imperial,Centro de Salud Linneo,location,low,"located inside the zone, but Paseo Imperial alone already exceeds it"
+114,Imperial,Centro de Salud Paseo Imperial,location,high,centre located inside the zone
+115,Infanta Mercedes,Centro de Salud Infanta Mercedes,name,high,
+117,Jazmín,Centro de Salud Jazmín,name,high,
+120,Justicia,Centro de Salud Justicia,name,high,
+122,La Elipa,Centro de Salud Daroca,population,low,zone without its own centre; Daroca or Gandhi could serve it
+129,La Ventilla,Centro de Salud La Ventilla,name,high,
+131,Las Águilas,Centro de Salud Las Águilas,name,high,
+133,Las Calesas,Centro de Salud Las Calesas,name,high,
+140,Las Tablas,Centro de Salud Las Tablas,name,high,
+141,Lavapiés,Centro de Salud Lavapiés,name,high,
+143,Legazpi,Centro de Salud Legazpi,name,high,
+144,Londres,Centro de Salud Londres,name,high,
+146,Los Ángeles,Centro de Salud Los Ángeles,name,high,
+148,Los Cármenes,Centro de Salud Los Cármenes,name,high,
+151,Los Rosales,Centro de Salud Los Rosales,name,high,
+152,Los Yébenes,Centro de Salud Los Yébenes,name,high,
+153,Lucero,Centro de Salud Lucero,name,high,
+158,Maqueda,Centro de Salud Maqueda,name,high,
+159,Mar Báltico,Centro de Salud Mar Báltico,name,high,
+161,Martín de Vargas,Centro de Salud Martín de Vargas,name,high,
+162,Martínez de la Riva,Centro de Salud Martínez de la Riva,name,high,
+167,Media Legua,Centro de Salud Arroyo Medialegua,location,high,centre located inside the zone
+173,Mirasierra,Centro de Salud Mirasierra,name,high,
+174,Monforte de Lemos,Centro de Salud Doctor Castroviejo,population,high,zone without its own centre; the centre's surplus matches it
+175,Monovar,Centro de Salud Monóvar,name,high,
+176,Montecarmelo,Centro de Salud Mirasierra,population,high,zone without its own centre in the data; Mirasierra's surplus matches it (a new centre was announced)
+178,Montesa,Centro de Salud Montesa,name,high,
+182,Méndez Álvaro,Centro de Salud Legazpi,population,high,zone without its own centre; the centre's surplus matches it
+186,Numancia,Centro de Salud Numancia,name,high,
+187,Nuñez Morgado,Centro de Salud Núñez Morgado,name,high,
+188,Opañel,Centro de Salud General Ricardos,population,high,zone without its own centre; the centre is located in it and its surplus matches
+189,Orcasitas,Centro de Salud Orcasitas,name,high,
+190,Orcasur,Centro de Salud Orcasur,name,high,
+191,Pacífico,Centro de Salud Pacífico,name,high,
+192,Palma Universidad,Centro de Salud Palma Norte,location,high,centre located inside the zone
+200,Pavones,Centro de Salud Pavones,name,high,
+203,Peña Prieta,,unresolved,,no neighbouring centre has a matching surplus
+204,Peñagrande,Centro de Salud Doctor Castroviejo,location,high,centre located inside the zone
+205,Pilar,Centro de Salud Barrio del Pilar,location,high,centre located inside the zone
+209,Portazgo,Centro de Salud Buenos Aires,location,high,centre located inside the zone
+210,Potosí,Centro de Salud Potosí,name,high,
+211,Pozo de Tío Raimundo,Centro de Salud José María Llanos,location,high,centre located inside the zone
+212,Pozuelo - Estación,,unresolved,,mostly in Pozuelo de Alarcón; served by a centre outside the city
+215,Prosperidad,Centro de Salud Ciudad Jardín,population,high,three centres share the zone; their assigned population adds up to 100% of it
+215,Prosperidad,Centro de Salud Prosperidad,name,high,
+215,Prosperidad,Centro de Salud Santa Hortensia,population,high,three centres share the zone; their assigned population adds up to 100% of it
+216,Puerta Bonita,Centro de Salud Puerta Bonita,name,high,
+218,Puerta del Ángel,Centro de Salud Puerta del Ángel,name,high,
+219,Quinta de los Molinos,Centro de Salud Canillejas,population,medium,zone without its own centre; the centre's surplus is 86% of it
+220,Rafael Alberti,Centro de Salud Rafael Alberti,name,high,
+223,Reina Victoria,Centro de Salud Reina Victoria,name,high,
+224,Rejas,Centro de Salud Rejas,name,high,
+229,Rivas - 1º de Mayo,,unresolved,,mostly in Rivas-Vaciamadrid; served by a centre outside the city
+232,San Andrés,Centro de Salud San Andrés,name,high,
+234,San Cristóbal,Centro de Salud San Cristóbal,name,high,
+235,San Diego,Centro de Salud Vicente Soldevilla,location,high,centre located inside the zone
+236,San Fermín,Centro de Salud San Fermín,name,high,
+238,San Isidro,Centro de Salud Quince de Mayo,location,high,centre located inside the zone
+243,Sanchinarro,Centro de Salud Sanchinarro,name,high,
+244,Santa Eugenia,Centro de Salud Cerro Almodóvar,location,high,centre located inside the zone
+248,Segovia,Centro de Salud Segovia,name,high,
+249,Segre,Centro de Salud Príncipe de Vergara,population,high,shares the zone with Segre (together 103% of its population)
+249,Segre,Centro de Salud Segre,name,high,
+252,Silvano,Centro de Salud Silvano,name,high,
+253,Simancas,Centro de Salud Avenida de Aragón,location,medium,"zone without its own centre in the data; shared by two neighbouring centres (alone, Avenida de Aragón covers 75% and Gandhi has a surplus of 90%)"
+253,Simancas,Centro de Salud Gandhi,population,medium,"zone without its own centre in the data; shared by two neighbouring centres (alone, Avenida de Aragón covers 75% and Gandhi has a surplus of 90%)"
+260,Valdeacederas,Centro de Salud José Marvá,location,high,centre located inside the zone
+261,Valdebernardo,Centro de Salud Valdebernardo,name,high,
+265,Valderribas,Centro de Salud Villablanca,population,high,zone without its own centre; the centre's surplus matches it
+266,Valdezarza,Centro de Salud Isla de Oza,location,high,centre located inside the zone
+266,Valdezarza,Centro de Salud María Auxiliadora,location,high,centre located inside the zone
+266,Valdezarza,Centro de Salud Valdezarza-Sur,location,high,centre located inside the zone
+267,Valle Inclán,Centro de Salud Valle Inclan,name,high,
+270,Vandel,Centro de Salud Pavones,population,high,zone without its own centre; the centre is located in it and its surplus matches
+271,Vicente Muzas,Centro de Salud Vicente Muzas,name,high,
+272,Vicálvaro - Artilleros,Centro de Salud Artilleros,location,high,centre located inside the zone
+273,Vicálvaro - Villablanca,Centro de Salud Villablanca,location,high,centre located inside the zone
+274,Villa Vallecas,Centro de Salud Villa de Vallecas,location,high,centre located inside the zone
+276,Villaamil,Centro de Salud Villaamil,name,high,
+281,Vinateros - Torito,Centro de Salud Torito,location,high,centre located inside the zone
+282,Virgen de Begoña,Centro de Salud Virgen de Begoña,name,high,
+283,Virgen del Cortijo,Centro de Salud Virgen del Cortijo,name,high,
+285,Vista Alegre,Centro de Salud Nuestra Señora de Fátima,location,high,centre located inside the zone
+286,Zofío,Centro de Salud Joaquín Rodrigo,location,high,centre located inside the zone

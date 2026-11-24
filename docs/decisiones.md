@@ -257,3 +257,20 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Alternativas descartadas por ahora:**
   - 2SFCA con modelo de Huff (Luo, 2014): reparte la demanda sin contar la distancia dos veces. En la exploración valida casi igual; se puede añadir como tercera variante.
   - Incluir el tamaño del centro en la elección: tiene sentido para hospitales, no para la atención primaria, donde la asignación es por zona.
+
+<a id="d21"></a>
+
+## D21 · Tabla zona básica de salud–centro, construida a mano con tres tipos de evidencia
+- **Fecha:** 2026-11-24
+- **Estado:** provisional
+- **Decisión:** relacionar cada una de las 136 zonas básicas de salud que tocan Madrid con el centro o centros que la atienden, en una tabla versionada (`backend/src/city_resources/cities/madrid_health_zones.csv`). Cada fila indica la evidencia y la confianza:
+  - **nombre** (alta): la zona y el centro se llaman igual tras normalizar; 94 filas.
+  - **ubicación** (30 filas; alta en 28): el centro está dentro de la zona y es el único candidato razonable, o los centros que comparten la zona suman su población.
+  - **población** (18 filas): zonas sin centro propio en los datos, o centros situados fuera de su zona. Se asigna la zona al centro vecino cuya población asignada (Observatorio de Resultados) excede la de sus propias zonas en una cantidad parecida a la población de la zona. Alta cuando el exceso coincide y no hay otro candidato (por ejemplo, Montecarmelo y Mirasierra, General Moscardó e Infanta Mercedes); media o baja cuando hay varios candidatos o el ajuste es flojo.
+  - **sin resolver**: Antonio Leyva y Peña Prieta (ningún vecino tiene el exceso necesario), y Pozuelo-Estación y Rivas-1º de Mayo, atendidas por centros de fuera del municipio.
+- **Comprobación:** agrupando centros y zonas conectados por la tabla, la población asignada dividida entre la de las zonas tiene mediana 1,05 y rango intercuartílico 0,99–1,11 (119 grupos), frente a 1,06 y 0,98–1,15 con solo las coincidencias de nombre, que además dejaban casos de 0,32 y 2,38. Quedan cinco grupos fuera de 0,8–1,3 sin explicar (Gandhi y Simancas comparten el desajuste; Los Rosales 1,93; Castelló 1,44; San Andrés 1,39; General Oráa 0,72). Por población, el 94,9 % de los habitantes vive en zonas con relación de confianza alta, el 2,5 % media, el 1,5 % baja y el 1,1 % (37 500 personas) en zonas sin resolver.
+- **Motivo:** ninguna fuente pública encontrada da esta relación (ver `datos.md`). La población asignada permite contrastar la tabla con un dato independiente de cómo se construyó por nombre y ubicación.
+- **Riesgo:** la evidencia por población usa el mismo dato que la validación del modelo ([D19](#d19)). Para no mezclar, la tabla no debe usarse para validar el 2SFCA o el 3SFCA, solo para construir un indicador basado en la asignación oficial.
+- **Alternativas descartadas:**
+  - Asignar cada zona al centro que cae dentro de su polígono: falla en 41 casos, porque muchos centros están en el límite de su zona.
+  - Preguntar a la Consejería de Sanidad por la relación oficial: sería lo mejor, pero no depende de nosotros; queda como mejora.

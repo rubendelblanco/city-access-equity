@@ -2,8 +2,9 @@
 import type { FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson'
 
 export type Decay = 'binary' | 'gaussian'
-/** Accessibility model: 3SFCA (main) or classic 2SFCA (comparison), D20. */
-export type Method = '3sfca' | '2sfca'
+/** Accessibility model: 3SFCA (main), classic 2SFCA (comparison, D20) or the
+ * official health zone assignment, which has no decay or threshold (D21). */
+export type Method = '3sfca' | '2sfca' | 'official'
 /** Spatial unit shown on the map: neighbourhoods or census sections (D15). */
 export type Unit = 'zones' | 'sections'
 /** What the map colours: the accessibility index or its LISA clusters (D16). */
@@ -20,6 +21,9 @@ interface UnitProperties {
   density: number
   // Sections: distance to the nearest centre. Zones: its population-weighted mean.
   nearest_centre_m: number | null
+  // Distance to the assigned centre and extra distance over the nearest one (section 1.8)
+  assigned_centre_m: number | null
+  extra_distance_m: number | null
   // access_<decay>_<threshold>: facilities per 10,000 inhabitants
   [indicator: `access_${string}`]: number
   // lisa_access_<decay>_<threshold>: LISA cluster of that indicator
@@ -107,11 +111,13 @@ export interface CityData {
 }
 
 export function indicatorKey(method: Method, decay: Decay, threshold: number): string {
+  if (method === 'official') return 'access_official'
   return `access_${method}_${decay}_${threshold}`
 }
 
 /** Parse an indicator key such as `access_3sfca_gaussian_1500`. */
 export function parseIndicator(key: string): { method: Method; decay: Decay; threshold: number } {
+  if (key === 'access_official') return { method: 'official', decay: 'gaussian', threshold: 1500 }
   const [, method, decay, threshold] = key.split('_')
   return { method: method as Method, decay: decay as Decay, threshold: Number(threshold) }
 }

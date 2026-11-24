@@ -44,3 +44,10 @@ file = "primary_care_staffing.pdf"
 # including the assigned population by age band (D19). One file per year.
 url = "https://observatorioresultados.sanidadmadrid.org/Descargas/resultados_ap_2025.csv"
 file = "primary_care_results.csv"
+
+[sources.health_zones]
+# Comunidad de Madrid, zonas básicas de salud (2021 boundaries, published with the
+# COVID-19 data for people aged 60 and over). Which centre serves each zone is not in
+# the file: see madrid_health_zones.csv and docs/datos.md.
+url = "https://datos.comunidad.madrid/dataset/0fb0c380-477c-4396-b2d1-f0f2ed90bb38/resource/8c510ba5-fb50-4237-a6db-08be69159b8e/download/zonas_basicas_salud_21_60ymas.zip"
+file = "health_zones.zip"

@@ -30,6 +30,7 @@ from city_resources.models.accessibility import (
     three_step_fca,
     two_step_fca,
 )
+from city_resources.models.assignment import link_groups, pooled_accessibility
 from city_resources.models.autocorrelation import (
     local_moran,
     max_influence,
@@ -81,15 +82,22 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     zones.to_parquet(processed / "zones.parquet")
     sections.to_parquet(processed / "sections.parquet")
     centres.to_parquet(processed / "health_centres.parquet")
+    # Official health zones and the centre serving each one (D21); loading
+    # them checks that the hand-built table still matches the centres.
+    health_zones, health_zone_links = adapter.load_health_zones(city, raw, centres)
+    health_zones.to_parquet(processed / "health_zones.parquet")
+    health_zone_links.to_parquet(processed / "health_zone_links.parquet")
     log.info(
-        "%d zones, %d census sections, %d health centres",
+        "%d zones, %d census sections, %d health centres, %d health zones",
         len(zones),
         len(sections),
         len(centres),
+        len(health_zones),
     )
 
     distances = _distances(city, zones, sections, centres, raw, processed, refresh=refresh)
     by_section = _section_accessibility(sections, centres, distances)
+    _official_accessibility(by_section, centres, distances, health_zones, health_zone_links)
     by_zone = _zone_accessibility(zones, by_section)
     validation = _validation(sections, centres, distances)
     moran_by_level = {
@@ -225,10 +233,55 @@ def _validation(sections, centres: gpd.GeoDataFrame, distances: pd.DataFrame) ->
     }
 
 
+def _official_accessibility(
+    sections: gpd.GeoDataFrame,
+    centres: gpd.GeoDataFrame,
+    distances: pd.DataFrame,
+    health_zones: gpd.GeoDataFrame,
+    links: pd.DataFrame,
+) -> None:
+    """Accessibility under the official health zone assignment (section 1.8, D21).
+
+    Adds to `sections` in place: `access_official`, `health_zone`,
+    `official_fallback` (the zone has no centre in the table, so the section
+    goes to the group of its nearest centre), `assigned_centre_m` and
+    `extra_distance_m`.
+    """
+    d = distances.loc[sections["section_id"], centres["facility_id"]].to_numpy()
+    points = gpd.GeoDataFrame(geometry=sections.representative_point(), crs=sections.crs)
+    joined = gpd.sjoin(points, health_zones[["zone_code", "geometry"]], predicate="within")
+    zone_of_section = joined["zone_code"].reindex(sections.index)
+    if zone_of_section.isna().any() or joined.index.duplicated().any():
+        raise ValueError("Every census section must fall in exactly one health zone")
+
+    zone_index = {code: k for k, code in enumerate(health_zones["zone_code"])}
+    centre_index = {fid: j for j, fid in enumerate(centres["facility_id"])}
+    zone_group, centre_group = link_groups(
+        len(health_zones),
+        len(centres),
+        links["zone_code"].map(zone_index),
+        links["facility_id"].map(centre_index),
+    )
+    group = zone_group[zone_of_section.map(zone_index).to_numpy()]
+    fallback = ~np.isin(group, centre_group)
+    group[fallback] = centre_group[d[fallback].argmin(axis=1)]
+
+    sections["health_zone"] = zone_of_section.to_numpy()
+    sections["official_fallback"] = fallback
+    sections["access_official"] = (
+        pooled_accessibility(sections["population"], centres["capacity"], group, centre_group)
+        * PER_POPULATION
+    )
+    in_group = centre_group[np.newaxis, :] == group[:, np.newaxis]  # (n, m)
+    sections["assigned_centre_m"] = np.where(in_group, d, np.inf).min(axis=1)
+    sections["extra_distance_m"] = sections["assigned_centre_m"] - d.min(axis=1)
+
+
 def _zone_accessibility(zones, by_section: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     """Population-weighted mean of the sections of each zone (section 1.4)."""
     result = zones.set_index("zone_id")
-    for column in ["nearest_centre_m", *_indicators(by_section)]:
+    distances_m = ["nearest_centre_m", "assigned_centre_m", "extra_distance_m"]
+    for column in [*distances_m, *_indicators(by_section)]:
         ids, values, population = aggregate_to_zones(
             by_section[column], by_section["population"], by_section["zone_id"]
         )
