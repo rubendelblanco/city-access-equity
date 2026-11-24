@@ -263,6 +263,7 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 ## D21 · Tabla zona básica de salud–centro, construida a mano con tres tipos de evidencia
 - **Fecha:** 2026-11-24
 - **Estado:** provisional
+- **Resuelve:** la pregunta abierta 1 de `metodologia.md` (acceso potencial frente a asignación oficial): se calculan los dos y se comparan (sección 1.8).
 - **Decisión:** relacionar cada una de las 136 zonas básicas de salud que tocan Madrid con el centro o centros que la atienden, en una tabla versionada (`backend/src/city_resources/cities/madrid_health_zones.csv`). Cada fila indica la evidencia y la confianza:
   - **nombre** (alta): la zona y el centro se llaman igual tras normalizar; 94 filas.
   - **ubicación** (30 filas; alta en 28): el centro está dentro de la zona y es el único candidato razonable, o los centros que comparten la zona suman su población.
