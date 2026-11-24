@@ -3,7 +3,7 @@
 // Place names are part of the narrative and were picked from the findings in
 // docs/metodologia.md ("Hallazgos del prototipo").
 import type { CityData } from '../lib/data'
-import { DEFAULT_INDICATOR, type StoryStep } from '../lib/story'
+import { DEFAULT_INDICATOR, DEFAULT_NEW_CENTRES as NEW_CENTRES, type StoryStep } from '../lib/story'
 
 const integer = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' })
 const decimal = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 })
@@ -102,6 +102,22 @@ export const story: StoryStep[] = [
     view: { indicator: DEFAULT_INDICATOR, unit: 'sections', layer: 'lisa' },
     focus: { districts: ['Salamanca'] },
     chart: 'income',
+  },
+  {
+    title: '¿Dónde harían falta centros nuevos?',
+    paragraphs: (d) => {
+      const o = d.summary.optimization
+      const solution = o?.models.coverage[NEW_CENTRES - 1]
+      if (!o || !solution) return []
+      const zones = [...new Set(solution.sites.map((site) => site.zone))]
+      const list = zones.length > 1 ? `${zones.slice(0, -1).join(', ')} y ${zones[zones.length - 1]}` : zones[0]
+      return [
+        `Un modelo de optimización busca dónde abrir ${NEW_CENTRES} centros nuevos, de ${integer.format(o.new_centre_capacity)} médicos cada uno, para que el máximo de gente pase a tener uno a menos de 1,5 km andando. Sin tocar los que ya hay.`,
+        `Los pone en ${list}: casi todos, barrios construidos en los últimos años, como se vio antes. Las personas sin ningún centro cerca bajarían de ${integer.format(o.baseline.zero_access_population)} a ${integer.format(solution.zero_access_population)}.`,
+        'Los puntos rojos son los centros propuestos. En el panel puedes cambiar cuántos se abren y el objetivo: que más gente tenga uno cerca, o que se camine menos en total.',
+      ]
+    },
+    view: { indicator: DEFAULT_INDICATOR, unit: 'sections', layer: 'new' },
   },
   {
     title: 'Lo que este mapa no dice',

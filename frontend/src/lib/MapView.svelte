@@ -7,7 +7,18 @@
     type GeoJSONSource,
   } from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
-  import type { CentreProperties, Centres, Cluster, Layer, SectionProperties, Sections, ZoneProperties, Zones } from './data'
+  import type { FeatureCollection, Point } from 'geojson'
+  import type {
+    CentreProperties,
+    Centres,
+    Cluster,
+    Layer,
+    ProposalProperties,
+    SectionProperties,
+    Sections,
+    ZoneProperties,
+    Zones,
+  } from './data'
   import { featureBounds } from './geo'
   import {
     densityOpacityExpression,
@@ -24,6 +35,8 @@
     // Polygons to colour: neighbourhoods or census sections
     zones?: Zones | Sections
     centres?: Centres
+    // Proposed new centres (section 3), drawn on top; empty when not shown
+    proposals?: FeatureCollection<Point, ProposalProperties>
     indicator?: string
     classes?: Classes
     layer?: Layer
@@ -41,6 +54,7 @@
     zoom,
     zones,
     centres,
+    proposals,
     indicator,
     classes,
     layer = 'access',
@@ -57,6 +71,7 @@
     'high-high': 'zona bien servida (alto-alto)',
     not_significant: 'no significativa',
   }
+  const EMPTY: FeatureCollection<Point, ProposalProperties> = { type: 'FeatureCollection', features: [] }
   let container: HTMLDivElement
   let map: MapLibreMap | undefined = $state()
   let styleReady = $state(false)
@@ -97,6 +112,7 @@
 
     m.addSource('zones', { type: 'geojson', data: zones })
     m.addSource('centres', { type: 'geojson', data: centres })
+    m.addSource('proposals', { type: 'geojson', data: proposals ?? EMPTY })
     // Insert below the basemap labels so street names stay readable.
     const firstSymbol = m.getStyle().layers.find((l) => l.type === 'symbol')?.id
     m.addLayer(
@@ -132,6 +148,18 @@
         'circle-color': ['case', ['get', 'in_city'], '#1b1b1b', '#ffffff'],
         'circle-stroke-color': ['case', ['get', 'in_city'], '#ffffff', '#1b1b1b'],
         'circle-stroke-width': ['case', ['get', 'in_city'], 1, 1.5],
+      },
+    })
+
+    m.addLayer({
+      id: 'proposals',
+      type: 'circle',
+      source: 'proposals',
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 6, 15, 11],
+        'circle-color': '#d7301f',
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 2,
       },
     })
 
@@ -177,10 +205,28 @@
         )
         .addTo(m)
     })
-    for (const layer of ['zones-fill', 'centres']) {
+    m.on('click', 'proposals', (e) => {
+      const c = e.features?.[0]?.properties as ProposalProperties | undefined
+      if (!c) return
+      new Popup()
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<strong>Centro nuevo propuesto</strong><br><small>${c.zone} (${c.district})</small><br>` +
+            `${formatInteger.format(c.capacity)} médicos (la plantilla típica de un centro)<br>` +
+            `Da un centro a menos de ${formatInteger.format(c.threshold_m)} m a ` +
+            `${formatInteger.format(c.covered_population)} personas que hoy no lo tienen`,
+        )
+        .addTo(m)
+    })
+    for (const layer of ['zones-fill', 'centres', 'proposals']) {
       m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
       m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''))
     }
+  })
+
+  $effect(() => {
+    if (!map || !styleReady) return
+    ;(map.getSource('proposals') as GeoJSONSource | undefined)?.setData(proposals ?? EMPTY)
   })
 
   // Recolour whenever the indicator, its classes or the layer change.

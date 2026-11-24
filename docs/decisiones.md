@@ -108,7 +108,7 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
 - **Decisión:**
-  - **Backend** (`backend/`): Python 3.13, gestionado con `uv`. geopandas, osmnx/networkx y PuLP/OR-Tools para el pipeline y los modelos; **FastAPI** para la API.
+  - **Backend** (`backend/`): Python 3.13, gestionado con `uv`. geopandas, osmnx/networkx y PuLP/OR-Tools para el pipeline y los modelos (*al final, la optimización usa `scipy.optimize.milp` con HiGHS y no PuLP: ver [D25](#d25)*); **FastAPI** para la API.
   - **Frontend** (`frontend/`): **Svelte 5 + TypeScript + Vite** (SPA, sin SvelteKit), con **MapLibre GL JS** para el mapa (usado directamente, sin wrappers) y **Observable Plot** para los gráficos. Los tipos de la API se generan a partir del esquema OpenAPI de FastAPI.
   - **Separación de cálculo:** todo lo que no depende de la interacción (accesibilidad, desigualdad, LISA) se **precalcula** en el pipeline. La API solo calcula lo interactivo: simulación de escenarios y optimización.
   - **Toda la matemática vive en Python, una sola vez.** No se reimplementan modelos en JS.
@@ -332,3 +332,23 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - Geocodificar los nombres de la plantilla: los nombres son ambiguos fuera de contexto y los geocodificadores públicos no reconocen centros de salud de forma fiable.
 - **Resultado:** en Madrid el efecto es pequeño en el acceso (el Gini y la población sin acceso apenas cambian) y grande en la distancia al centro más cercano en algunos barrios del borde, como El Cañaveral (`metodologia.md`, hallazgos).
 
+
+<a id="d25"></a>
+
+## D25 · Optimización: ampliar la red con centros nuevos de plantilla típica
+- **Fecha:** 2026-11-24
+- **Estado:** provisional
+- **Decisión:** el escenario principal de optimización es **abrir $k$ centros nuevos**, con médicos nuevos, manteniendo abiertos y con su plantilla todos los centros actuales, incluidos los de fuera del municipio ([D24](#d24)). Detalles (`metodologia.md`, secciones 3.0 a 3.3):
+  - **Modelos:** máxima cobertura (MCLP) con $d_0 = 1500$ m como principal, porque maximiza exactamente cuánto baja la población sin acceso, y p-mediana como segundo objetivo (distancia total).
+  - **Tamaño de un centro nuevo:** la mediana de la plantilla de los centros del municipio (17 médicos de familia y pediatras en Madrid). Solo se usa para evaluar las soluciones con el 3SFCA; los modelos de localización no la usan.
+  - **Candidatos:** los puntos de demanda de las secciones censales del municipio.
+  - **Resolución:** exacta con programación lineal entera (`scipy.optimize.milp`, con HiGHS) y voraz para comparar. Se usa scipy y no PuLP porque PuLP no trae ningún resolvedor instalado en este entorno, y scipy ya es dependencia.
+  - **Cálculo:** el pipeline precalcula las soluciones para $k = 1, \dots, 10$ y las evalúa. La API calculará más adelante los escenarios a medida ([D10](#d10)).
+- **Motivo:**
+  - Es la pregunta realista: los centros se abren con plantilla propia, nadie cierra uno para abrir otro.
+  - Encaja con el hallazgo de [D21](#d21): la plantilla de cada centro va acorde con su población, y lo que marca la diferencia es dónde están los centros.
+  - Las secciones como candidatos ya están sobre la red, son más densas donde vive la gente y no necesitan datos nuevos.
+- **Alternativas:**
+  - **Reubicar la misma plantilla** entre centros actuales y nuevos. Mide cuánto se pierde por la ubicación actual, pero no es un plan aplicable. Queda como escenario de comparación (sección 3.4).
+  - **Solares de equipamiento reales** como candidatos: más realistas, pero hace falta encontrar y limpiar ese dato (pregunta abierta 7).
+  - **Rejilla regular:** no aporta nada frente a las secciones y pone candidatos en zonas sin vivienda.

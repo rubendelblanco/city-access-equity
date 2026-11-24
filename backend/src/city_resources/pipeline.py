@@ -4,7 +4,8 @@
 
 Steps: download raw data -> normalize -> walking network -> distance matrix
 (census sections x facilities) -> 3SFCA/2SFCA and official assignment by section
--> aggregation by zone -> Gini, Moran's I, income relation -> GeoParquet (data/processed/<city>/) and
+-> aggregation by zone -> Gini, Moran's I, income relation -> location of new centres
+(p-median, MCLP) -> GeoParquet (data/processed/<city>/) and
 GeoJSON for the frontend (frontend/public/data/<city>/).
 
 Every step reuses cached results, so re-running is cheap. Delete the
@@ -45,6 +46,12 @@ from city_resources.models.inequality import (
     quantile_means,
     weighted_gini,
 )
+from city_resources.models.location import (
+    greedy_max_coverage,
+    greedy_p_median,
+    max_coverage,
+    p_median,
+)
 from city_resources.models.validation import compare_with_reference, nearest_allocation
 from city_resources.sources import get_adapter
 from city_resources.spatial_weights import queen_contiguity
@@ -76,6 +83,14 @@ INCOME_DISTANCES = ("nearest_centre_m", "extra_distance_m")
 # Age groups compared with the whole population (section 2.4, D23): name ->
 # (first age, last age or None for open-ended). Under-14s match paediatrics.
 AGE_GROUPS = {"age_0_13": (0, 13), "age_65_plus": (65, None), "age_80_plus": (80, None)}
+# Location of new centres (sections 3.0-3.3, D25): solutions for k = 1..MAX,
+# coverage within the default threshold, evaluated with the default indicator.
+NEW_CENTRES_MAX = 10
+# Location models: name -> (exact, greedy, needs the coverage threshold)
+LOCATION_MODELS = {
+    "coverage": (max_coverage, greedy_max_coverage, True),
+    "distance": (p_median, greedy_p_median, False),
+}
 # Fixed seed so the permutation p-values are reproducible (D16).
 AUTOCORRELATION_SEED = 2026
 
@@ -115,7 +130,15 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     )
 
     demand, supply, edge = _with_neighbours(adapter, city, raw, processed, zones, sections, centres)
-    distances = _distances(city, zones, demand, supply, raw, processed, refresh=refresh)
+    graph = _WalkGraph(city, zones, raw)
+    origins = _origins(demand).set_axis(demand["section_id"])
+    distances = _distances(
+        graph,
+        processed / "distances_health_centres_sections.parquet",
+        origins,
+        supply.geometry.set_axis(supply["facility_id"]),
+        refresh=refresh,
+    )
     by_section = _section_accessibility(sections, demand, supply, distances)
     _official_accessibility(by_section, centres, distances, health_zones, health_zone_links)
     income_relation = None
@@ -133,6 +156,17 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     if hasattr(adapter, "load_section_age"):
         by_section = _add_age_groups(by_section, adapter.load_section_age(city, raw))
         age_groups = _age_group_access(by_section)
+    candidates = _origins(sections).set_axis(sections["section_id"])
+    candidate_distances = _distances(
+        graph,
+        processed / "distances_health_centres_candidates.parquet",
+        origins,
+        candidates,
+        refresh=refresh,
+    )
+    optimization, scenarios = _optimization(
+        zones, by_section, demand, supply, distances, candidate_distances, centres
+    )
     by_section.to_parquet(processed / "accessibility_health_centres_sections.parquet")
     by_zone.to_parquet(processed / "accessibility_health_centres.parquet")
 
@@ -141,7 +175,9 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     summary["income"] = income_relation
     summary["age_groups"] = age_groups
     summary["edge"] = edge
+    summary["optimization"] = optimization
     _export_web(by_zone, by_section, supply, summary, web)
+    (web / "scenarios_health_centres.json").write_text(json.dumps(scenarios), "utf-8")
     default = summary["default"]
     log.info(
         "Done. %s: Gini %.3f by section, %.3f by zone; Moran's I %.3f by section, %.3f by zone",
@@ -228,34 +264,47 @@ def _with_neighbours(adapter, city, raw, processed, zones, sections, centres):
     return demand, supply, edge
 
 
-def _distances(city, zones, demand, supply, raw, processed, *, refresh: bool) -> pd.DataFrame:
-    """Walking distance (m) from every demand unit to every facility, cached."""
-    path = processed / "distances_health_centres_sections.parquet"
+class _WalkGraph:
+    """The walking network, loaded only if some distance is not cached."""
+
+    def __init__(self, city, zones, raw) -> None:
+        self._city, self._zones, self._raw = city, zones, raw
+        self._graph = None
+
+    def get(self):
+        if self._graph is None:
+            area = self._zones.union_all().buffer(NETWORK_BUFFER_M)
+            log.info("Loading walking network (first run downloads it from OpenStreetMap)…")
+            t0 = time.perf_counter()
+            # The cache name carries the buffer, so that changing it downloads again.
+            cache = self._raw / f"osm_walk_{NETWORK_BUFFER_M}m.graphml"
+            self._graph = network.load_walk_graph(area, self._city.metric_crs, cache)
+            log.info(
+                "Network: %d nodes, %d edges (%.0f s)",
+                self._graph.number_of_nodes(),
+                self._graph.number_of_edges(),
+                time.perf_counter() - t0,
+            )
+        return self._graph
+
+
+def _distances(
+    graph: _WalkGraph, path, origins: gpd.GeoSeries, destinations: gpd.GeoSeries, *, refresh: bool
+) -> pd.DataFrame:
+    """Walking distance (m) from every origin to every destination (indexed
+    by id), cached at `path`."""
     if path.exists() and not refresh:
         distances = pd.read_parquet(path)
-        same_units = set(distances.index) == set(demand["section_id"])
-        same_centres = set(distances.columns) == set(supply["facility_id"])
-        if same_units and same_centres:
+        same_origins = set(distances.index) == set(origins.index)
+        same_destinations = set(distances.columns) == set(destinations.index)
+        if same_origins and same_destinations:
             return distances
-        log.info("Cached distances do not match the current data; recomputing")
-
-    area = zones.union_all().buffer(NETWORK_BUFFER_M)
-    log.info("Loading walking network (first run downloads it from OpenStreetMap)…")
-    t0 = time.perf_counter()
-    # The cache name carries the buffer, so that changing it downloads again.
-    cache = raw / f"osm_walk_{NETWORK_BUFFER_M}m.graphml"
-    graph = network.load_walk_graph(area, city.metric_crs, cache)
-    log.info(
-        "Network: %d nodes, %d edges (%.0f s)",
-        graph.number_of_nodes(),
-        graph.number_of_edges(),
-        time.perf_counter() - t0,
-    )
+        log.info("Cached %s does not match the current data; recomputing", path.name)
 
     t0 = time.perf_counter()
-    matrix = network.distance_matrix(graph, _origins(demand), supply.geometry)
+    matrix = network.distance_matrix(graph.get(), origins, destinations)
     log.info("Distance matrix %s computed in %.0f s", matrix.shape, time.perf_counter() - t0)
-    distances = pd.DataFrame(matrix, index=demand["section_id"], columns=supply["facility_id"])
+    distances = pd.DataFrame(matrix, index=origins.index, columns=destinations.index)
     distances.to_parquet(path)
     return distances
 
@@ -487,6 +536,120 @@ def _age_group_access(by_section: gpd.GeoDataFrame) -> dict:
             "distances": distances(weights),
         }
     return result
+
+
+def _optimization(
+    zones, by_section, demand, supply, distances, candidate_distances, centres
+) -> tuple[dict, dict]:
+    """Where to open k new centres (sections 3.0-3.3, D25).
+
+    For each location model and k = 1..NEW_CENTRES_MAX, solves it exactly and
+    greedily, and evaluates the exact solution with the default indicator,
+    new centres having the median capacity of the city's centres. Returns
+    (summary, per-unit accessibility of every exact solution for the map).
+    """
+    method, decay, d0 = DEFAULT_METHOD, DEFAULT_DECAY, DEFAULT_THRESHOLD_M
+    indicator = _column(method, decay, d0)
+    in_city = demand["in_city"].to_numpy()
+    population = by_section["population"].to_numpy(dtype=float)
+    current = by_section["nearest_centre_m"].to_numpy()
+    # Candidates are the city's sections: rows are every demand unit (the
+    # neighbours count in the evaluation), the objective uses the city's rows.
+    to_candidates = candidate_distances.loc[demand["section_id"], by_section["section_id"]]
+    d_all = to_candidates.to_numpy()
+    d_city = d_all[in_city]
+    d_supply = distances.loc[demand["section_id"], supply["facility_id"]].to_numpy()
+    capacity = float(np.median(centres["capacity"]))
+    points = _origins(by_section).to_crs("EPSG:4326")
+    zone_names = by_section[["zone_id"]].merge(zones, on="zone_id", how="left")
+
+    def evaluate(opened: np.ndarray) -> tuple[dict, np.ndarray, np.ndarray]:
+        d = np.hstack([d_supply, d_all[:, opened]])
+        s = np.concatenate([supply["capacity"].to_numpy(), np.full(len(opened), capacity)])
+        access = METHODS[method](demand["population"], s, d, d0=d0, decay=DECAYS[decay])
+        a = access.accessibility[in_city] * PER_POPULATION
+        nearest = np.minimum(current, d_city[:, opened].min(axis=1)) if len(opened) else current
+        ids, a_zone, p_zone = aggregate_to_zones(a, population, by_section["zone_id"])
+        metrics = {
+            "gini": round(weighted_gini(a, population), 4),
+            "gini_zones": round(weighted_gini(a_zone, p_zone), 4),
+            "zero_access_population": int(population[a == 0].sum()),
+            "mean_nearest_m": round(float(np.average(nearest, weights=population)), 1),
+        }
+        return metrics, a, pd.Series(a_zone, index=ids)
+
+    baseline, _, _ = evaluate(np.array([], dtype=int))
+    summary: dict = {
+        "indicator": indicator,
+        "threshold_m": d0,
+        "new_centre_capacity": capacity,
+        "max_k": NEW_CENTRES_MAX,
+        "candidates": len(by_section),
+        "baseline": baseline,
+        "models": {},
+    }
+    scenarios: dict = {
+        "indicator": indicator,
+        "sections": by_section["section_id"].tolist(),
+        "zones": zones["zone_id"].tolist(),
+        "models": {},
+    }
+    for name, (exact, greedy, uses_threshold) in LOCATION_MODELS.items():
+        extra = {"d0": d0} if uses_threshold else {}
+        summary["models"][name] = []
+        scenarios["models"][name] = {}
+        for k in range(1, NEW_CENTRES_MAX + 1):
+            t0 = time.perf_counter()
+            best = exact(population, current, d_city, k, **extra)
+            t_exact = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            fast = greedy(population, current, d_city, k, **extra)
+            t_greedy = time.perf_counter() - t0
+            metrics, a, a_zone = evaluate(best.opened)
+            uncovered = current > d0
+            sites = [
+                {
+                    "section_id": by_section["section_id"].iloc[c],
+                    "zone": zone_names["name"].iloc[c],
+                    "district": zone_names["district_name"].iloc[c],
+                    "lon": round(points.iloc[c].x, 6),
+                    "lat": round(points.iloc[c].y, 6),
+                    # Population with no centre within d0 that this site alone covers
+                    "covered_population": int(population[uncovered & (d_city[:, c] <= d0)].sum()),
+                }
+                for c in best.opened
+            ]
+            summary["models"][name].append(
+                {
+                    "k": k,
+                    "opened": len(best.opened),
+                    "gain": round(best.gain, 1),
+                    "seconds": round(t_exact, 3),
+                    "greedy": {
+                        "gain": round(fast.gain, 1),
+                        "gap": round(1 - fast.gain / best.gain, 5) if best.gain else 0.0,
+                        "seconds": round(t_greedy, 3),
+                        "same_sites": set(fast.opened) == set(best.opened),
+                    },
+                    **metrics,
+                    "sites": sites,
+                }
+            )
+            scenarios["models"][name][str(k)] = {
+                "sections": np.round(a, 3).tolist(),
+                "zones": np.round(a_zone.reindex(zones["zone_id"]).to_numpy(), 3).tolist(),
+            }
+            log.info(
+                "%s k=%d: gain %.0f (greedy gap %.2f%%), Gini %.3f, no access %d (%.1f s)",
+                name,
+                k,
+                best.gain,
+                100 * summary["models"][name][-1]["greedy"]["gap"],
+                metrics["gini"],
+                metrics["zero_access_population"],
+                t_exact,
+            )
+    return summary, scenarios
 
 
 def _zone_accessibility(zones, by_section: gpd.GeoDataFrame) -> gpd.GeoDataFrame:

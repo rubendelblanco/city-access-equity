@@ -1,13 +1,27 @@
 <script lang="ts">
   import AgeTable from './lib/AgeTable.svelte'
-  import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay, type Layer, type Method, type Unit } from './lib/data'
+  import type { FeatureCollection, Point } from 'geojson'
+  import {
+    indicatorKey,
+    loadCityData,
+    loadScenarios,
+    parseIndicator,
+    type CityData,
+    type Decay,
+    type Layer,
+    type LocationModel,
+    type Method,
+    type ProposalProperties,
+    type Scenarios,
+    type Unit,
+  } from './lib/data'
   import IncomeChart from './lib/IncomeChart.svelte'
   import ExtraDistanceLegend from './lib/ExtraDistanceLegend.svelte'
   import Legend from './lib/Legend.svelte'
   import LisaLegend from './lib/LisaLegend.svelte'
   import MapView from './lib/MapView.svelte'
   import { quantileClasses } from './lib/scale'
-  import { DEFAULT_INDICATOR, focusZoneIds } from './lib/story'
+  import { DEFAULT_INDICATOR, DEFAULT_NEW_CENTRES, focusZoneIds } from './lib/story'
   import StoryCard from './lib/StoryCard.svelte'
   import { STORIES } from './stories'
 
@@ -32,6 +46,11 @@
     access: 'Accesibilidad',
     lisa: 'Agrupaciones espaciales (LISA)',
     extra: 'Distancia de más al centro asignado',
+    new: 'Centros nuevos propuestos',
+  }
+  const LOCATION_LABELS: Record<LocationModel, string> = {
+    coverage: 'Que más gente tenga un centro cerca',
+    distance: 'Que se camine menos en total',
   }
   // Remembers that this browser has already seen the story (a convenience only).
   const STORY_SEEN_KEY = `story-seen-${CITY}`
@@ -43,8 +62,12 @@
   let decay: Decay = $state('gaussian')
   let threshold = $state(1500)
   let unit: Unit = $state('zones')
-  let layer: Layer = $state('access')
+  let layer = $state<Layer>('access')
   let fadeByDensity = $state(true)
+  let locationModel: LocationModel = $state('coverage')
+  let newCentres = $state(DEFAULT_NEW_CENTRES)
+  let scenarios: Scenarios | undefined = $state()
+  let scenariosError = $state('')
 
   let storyOpen = $state(false)
   let storyIndex = $state(0)
@@ -96,7 +119,52 @@
     ;({ method, decay, threshold } = parseIndicator(key))
     unit = view.unit
     layer = view.layer
+    if (view.layer === 'new') {
+      locationModel = 'coverage'
+      newCentres = DEFAULT_NEW_CENTRES
+    }
   })
+
+  let optimization = $derived(data?.summary.optimization ?? undefined)
+  let scenarioMode = $derived(layer === 'new' && optimization !== undefined)
+
+  // The scenarios are only computed for one indicator: show it, and load the
+  // per-section values the first time they are needed.
+  $effect(() => {
+    if (!scenarioMode || !optimization) return
+    ;({ method, decay, threshold } = parseIndicator(optimization.indicator))
+    if (scenarios || scenariosError) return
+    loadScenarios(CITY)
+      .then((s) => (scenarios = s))
+      .catch((e: unknown) => (scenariosError = `No se han podido cargar los escenarios (${String(e)}).`))
+  })
+
+  let solution = $derived(optimization?.models[locationModel][newCentres - 1])
+  let proposals: FeatureCollection<Point, ProposalProperties> | undefined = $derived(
+    scenarioMode && solution && optimization
+      ? {
+          type: 'FeatureCollection',
+          features: solution.sites.map((site) => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [site.lon, site.lat] },
+            properties: {
+              zone: site.zone,
+              district: site.district,
+              covered_population: site.covered_population,
+              capacity: optimization.new_centre_capacity,
+              threshold_m: optimization.threshold_m,
+            },
+          })),
+        }
+      : undefined,
+  )
+
+  /** "A, B (2), C": zone names in order, repeated ones counted once. */
+  function siteList(zones: string[]): string {
+    const counts = new Map<string, number>()
+    for (const zone of zones) counts.set(zone, (counts.get(zone) ?? 0) + 1)
+    return [...counts].map(([zone, n]) => (n > 1 ? `${zone} (${n})` : zone)).join(', ')
+  }
 
   let focus = $derived(storyOpen && data && steps ? focusZoneIds(steps[storyIndex], data) : undefined)
   // Keep framed zones clear of the story card: on the left on wide screens, at the bottom on narrow ones.
@@ -107,12 +175,33 @@
   )
 
   let indicator = $derived(indicatorKey(method, decay, threshold))
-  let shown = $derived(data ? (unit === 'zones' ? data.zones : data.sections) : undefined)
+  let base = $derived(data ? (unit === 'zones' ? data.zones : data.sections) : undefined)
+  // In scenario mode, each unit also carries its accessibility after opening
+  // the proposed centres, as `access_scenario`.
+  const SCENARIO_KEY = 'access_scenario'
+  let shown = $derived.by(() => {
+    if (!base || !scenarioMode || !scenarios) return base
+    const values = scenarios.models[locationModel][String(newCentres)]?.[unit]
+    if (!values) return base
+    const ids = unit === 'zones' ? scenarios.zones : scenarios.sections
+    const position = new Map(ids.map((id, i) => [id, i]))
+    const idOf = (p: object) => String(unit === 'zones' ? (p as { zone_id: string }).zone_id : (p as { section_id: string }).section_id)
+    return {
+      ...base,
+      features: base.features.map((f) => ({
+        ...f,
+        properties: { ...f.properties, [SCENARIO_KEY]: values[position.get(idOf(f.properties)) ?? -1] ?? 0 },
+      })),
+    } as typeof base
+  })
+  let mapIndicator = $derived(scenarioMode && scenarios ? SCENARIO_KEY : indicator)
   let classes = $derived(
-    shown ? quantileClasses(shown.features.map((f) => Number(f.properties[indicator as `access_${string}`]))) : undefined,
+    // Same classes as the current network, so the scenario map shows the change.
+    base ? quantileClasses(base.features.map((f) => Number(f.properties[indicator as `access_${string}`]))) : undefined,
   )
 
   const format = new Intl.NumberFormat('es-ES')
+  const formatGini = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
   const formatPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
   const formatSigned = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3, signDisplay: 'exceptZero' })
 </script>
@@ -138,7 +227,9 @@
       <fieldset>
         <legend>Qué mostrar</legend>
         {#each Object.entries(LAYER_LABELS) as [key, label] (key)}
-          <label><input type="radio" bind:group={layer} value={key} /> {label}</label>
+          {#if key !== 'new' || s.optimization}
+            <label><input type="radio" bind:group={layer} value={key} /> {label}</label>
+          {/if}
         {/each}
       </fieldset>
 
@@ -149,21 +240,53 @@
         {/each}
       </fieldset>
 
-      <fieldset>
+      {#if scenarioMode && optimization && solution}
+        {@const before = optimization.baseline}
+        <fieldset>
+          <legend>Dónde abrir centros nuevos</legend>
+          {#each Object.entries(LOCATION_LABELS) as [key, label] (key)}
+            <label><input type="radio" bind:group={locationModel} value={key} /> {label}</label>
+          {/each}
+          <label class="range">
+            Centros nuevos: <strong>{newCentres}</strong>
+            <input type="range" min="1" max={optimization.max_k} bind:value={newCentres} />
+          </label>
+          <p class="hint">
+            Cada uno con {format.format(optimization.new_centre_capacity)} médicos, la plantilla típica. Los centros actuales
+            no se tocan.
+          </p>
+        </fieldset>
+        <dl class="key">
+          <dt>Sin ningún centro a {format.format(optimization.threshold_m)} m</dt>
+          <dd>
+            {format.format(before.zero_access_population)} → <strong>{format.format(solution.zero_access_population)}</strong>
+            personas
+          </dd>
+          <dt>Distancia media al centro más cercano</dt>
+          <dd>{format.format(Math.round(before.mean_nearest_m))} → <strong>{format.format(Math.round(solution.mean_nearest_m))}</strong> m</dd>
+          <dt>Desigualdad (Gini por sección)</dt>
+          <dd>{formatGini.format(before.gini)} → <strong>{formatGini.format(solution.gini)}</strong></dd>
+          <dt>Dónde</dt>
+          <dd>{siteList(solution.sites.map((site) => site.zone))}</dd>
+        </dl>
+        {#if scenariosError}<p class="error">{scenariosError}</p>{/if}
+      {/if}
+
+      <fieldset disabled={scenarioMode}>
         <legend>Modelo</legend>
         {#each Object.entries(METHOD_LABELS) as [key, label] (key)}
           <label><input type="radio" bind:group={method} value={key} /> {label}</label>
         {/each}
       </fieldset>
 
-      <fieldset disabled={method === 'official'}>
+      <fieldset disabled={method === 'official' || scenarioMode}>
         <legend>Distancia máxima a pie</legend>
         {#each THRESHOLDS as t (t)}
           <label><input type="radio" bind:group={threshold} value={t} /> {format.format(t)} m</label>
         {/each}
       </fieldset>
 
-      <fieldset disabled={method === 'official'}>
+      <fieldset disabled={method === 'official' || scenarioMode}>
         <legend>Peso de la distancia</legend>
         {#each Object.entries(DECAY_LABELS) as [key, label] (key)}
           <label><input type="radio" bind:group={decay} value={key} /> {label}</label>
@@ -182,7 +305,7 @@
         <Legend {classes} />
       {/if}
 
-      <dl class="key">
+      <dl class="key" hidden={scenarioMode}>
         <dt>Desigualdad (Gini, de 0 a 1)</dt>
         <dd>{s.gini.sections[indicator]?.toFixed(2)} por sección · {s.gini.zones[indicator]?.toFixed(2)} por barrio</dd>
         <dt>Sin ningún centro a su alcance</dt>
@@ -260,7 +383,7 @@
         </dl>
         <p class="note">
           Prototipo. Distancias a pie desde cada sección censal por la red peatonal de OpenStreetMap. Médicos según la
-          plantilla orgánica del SERMAS (plazas dotadas). No incluye centros de municipios limítrofes.
+          plantilla orgánica del SERMAS (plazas dotadas). Incluye los centros de salud de los municipios vecinos y a su población (círculos huecos en el mapa).
         </p>
       </details>
     {/if}
@@ -272,7 +395,8 @@
       zoom={10.5}
       zones={shown}
       centres={data?.centres}
-      {indicator}
+      {proposals}
+      indicator={mapIndicator}
       {classes}
       {layer}
       {fadeByDensity}
@@ -349,6 +473,21 @@
 
   fieldset label {
     display: block;
+  }
+
+  fieldset .range {
+    margin-top: 0.4rem;
+  }
+
+  .range input {
+    display: block;
+    width: 100%;
+  }
+
+  .hint {
+    margin: 0.3rem 0 0;
+    font-size: 0.8rem;
+    opacity: 0.75;
   }
 
   .check {

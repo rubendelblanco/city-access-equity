@@ -5,6 +5,9 @@ import type { CityData, Layer, Unit } from './data'
 /** Use the summary's default indicator instead of a fixed key. */
 export const DEFAULT_INDICATOR = 'default'
 
+/** New centres shown when a step (or the panel) opens the new-centres layer. */
+export const DEFAULT_NEW_CENTRES = 5
+
 export interface StoryStep {
   title: string
   /** Paragraphs of user-facing text (Spanish, D13), computed from the data so

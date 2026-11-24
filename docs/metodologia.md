@@ -310,40 +310,75 @@ Agrupar secciones contiguas en regiones homogéneas en acceso, con algoritmos co
 
 ## 3. Optimización de la localización
 
-Conjunto de localizaciones candidatas $J' \supseteq J$: los centros existentes más los posibles emplazamientos nuevos (cómo generarlos es una pregunta abierta).
+### 3.0 Escenario: ampliar la red ([D25](decisiones.md#d25))
 
-### 3.1 p-mediana (Hakimi, 1964; ReVelle y Swain, 1970)
+La pregunta es dónde abrir $k$ centros **nuevos**, con médicos nuevos, sin tocar los que ya hay. La alternativa de repartir la misma plantilla en otros sitios queda como escenario de comparación, todavía sin calcular.
 
-Minimizar la distancia total ponderada por población:
+- **Centros existentes** $J$: todos los de la sección 1.9, los del municipio y los de fuera. Siguen abiertos y con su plantilla.
+- **Candidatos** $C$: el punto de demanda de cada sección censal del municipio (sección 1.4). Es una rejilla irregular, más densa donde vive más gente, que ya está sobre la red peatonal. Se dejan para más adelante los solares de equipamiento reales (pregunta abierta 7).
+- **Demanda del objetivo:** solo las secciones $i$ del municipio, con su población $P_i$. Los vecinos de fuera no entran en el objetivo, pero sí en la evaluación con el 3SFCA.
+- **Distancias** $d_{ic}$ a pie de cada sección a cada candidato, por la misma red que $d_{ij}$.
+- **Distancia actual** al centro más cercano: $D_i = \min_{j \in J} d_{ij}$.
+- **Capacidad de un centro nuevo:** $S_c = n$, por defecto la mediana de la plantilla de los centros del municipio (17 médicos en Madrid).
 
-$$\min \sum_{i}\sum_{j} P_i \, d_{ij} \, y_{ij}$$
+Los dos modelos deciden solo **dónde** van los centros: no tienen en cuenta la capacidad ni la competencia entre centros. El efecto en médicos por habitante se mide después, recalculando el 3SFCA (sección 1.7) con los centros nuevos y comparando su desigualdad (sección 2) con la de la red actual.
+
+### 3.1 p-mediana con la red actual fija (Hakimi, 1964; ReVelle y Swain, 1970)
+
+Minimiza la distancia total, ponderada por población, al centro más cercano. Como los centros actuales siguen abiertos, a cada sección solo le interesan los candidatos más cercanos que su centro actual: $C_i = \{c \in C : d_{ic} < D_i\}$. Con $x_c = 1$ si se abre el candidato $c$, e $y_{ic} = 1$ si la sección $i$ pasa a usarlo:
+
+$$\min \sum_i P_i \Big( D_i \big(1 - \textstyle\sum_{c \in C_i} y_{ic}\big) + \sum_{c \in C_i} d_{ic}\, y_{ic} \Big)$$
 
 sujeto a:
 
-$$\sum_j y_{ij} = 1 \;\; \forall i, \qquad y_{ij} \le x_j \;\; \forall i,j, \qquad \sum_j x_j = p, \qquad x_j, y_{ij} \in \{0,1\}$$
+$$\sum_{c \in C_i} y_{ic} \le 1 \;\; \forall i, \qquad y_{ic} \le x_c \;\; \forall i,\, c \in C_i, \qquad \sum_{c \in C} x_c = k, \qquad x_c, y_{ic} \in \{0,1\}$$
 
-Para **ampliar** la red existente: $x_j = 1$ para los centros actuales y $\sum_j x_j = |J| + k$.
+Es la p-mediana clásica con $p = |J| + k$ y los centros actuales fijados a 1. Las asignaciones que nunca pueden ser óptimas (a un candidato más lejano que el centro actual) se quitan, y así el problema es mucho más pequeño.
 
-### 3.2 Máxima cobertura, MCLP (Church y ReVelle, 1974)
+### 3.2 Máxima cobertura con la red actual fija, MCLP (Church y ReVelle, 1974)
 
-Maximizar la población cubierta dentro de $d_0$ con $p$ instalaciones. Sea $N_i = \{ j : d_{ij} \le d_0 \}$:
+Maximiza la población que pasa a tener un centro a menos de $d_0$ andando. Sean $U = \{ i : D_i > d_0 \}$ las secciones sin cobertura y $N_i = \{ c \in C : d_{ic} \le d_0 \}$:
 
-$$\max \sum_i P_i z_i \quad \text{s.a.} \quad z_i \le \sum_{j \in N_i} x_j \;\; \forall i, \qquad \sum_j x_j = p, \qquad x_j, z_i \in \{0,1\}$$
+$$\max \sum_{i \in U} P_i z_i \quad \text{s.a.} \quad z_i \le \sum_{c \in N_i} x_c \;\; \forall i \in U, \qquad \sum_{c \in C} x_c = k, \qquad x_c, z_i \in \{0,1\}$$
+
+Las secciones ya cubiertas no cambian el óptimo, así que se dejan fuera. Por defecto $d_0 = 1500$ m, el umbral principal ([D14](decisiones.md#d14)). Con el decaimiento gaussiano y el corte en $d_0$, una sección tiene $A_i = 0$ si y solo si no tiene ningún centro a menos de $d_0$. Por eso el MCLP maximiza exactamente cuánto baja la población sin acceso.
 
 ### 3.3 Métodos de resolución a comparar
-- Exacto: programación lineal entera (PuLP con CBC, o OR-Tools).
-- Heurísticas: voraz (*greedy*), intercambio de Teitz-Bart, metaheurística (por ejemplo, recocido simulado o GRASP).
-- Comparación de calidad de la solución (gap respecto al óptimo) y de tiempo de cómputo según crece el tamaño del problema.
-- **Validación:** el paquete `spopt` de PySAL implementa la p-mediana y el MCLP. Igual que con Moran y LISA (sección 2.2), la implementación propia se contrastará con él en un entorno aparte, sin añadirlo como dependencia del proyecto.
+- **Exacto:** programación lineal entera con `scipy.optimize.milp` (HiGHS), que ya viene con scipy. Solo las $x_c$ son enteras: fijadas las $x$, la mejor asignación $y$ y la cobertura $z$ ya salen enteras. Si el óptimo abre algún candidato que no mejora nada, se quita, así que se abren menos de $k$ solo cuando ningún otro mejora el objetivo.
+- **Voraz (*greedy*):** abre los candidatos de uno en uno, cada vez el que más mejora el objetivo. Los dos objetivos, la población cubierta y la reducción de la distancia total, son funciones submodulares del conjunto abierto, así que el voraz garantiza al menos un $1 - 1/e \approx 63\,\%$ de la mejora óptima (Nemhauser, Wolsey y Fisher, 1978). En la práctica suele quedar mucho más cerca. Se mide el *gap* frente al exacto.
+- **Pendiente:** intercambio de Teitz-Bart y una metaheurística (recocido simulado o GRASP), con la comparación de calidad y tiempo según crece el problema.
+- **Contraste:** el paquete `spopt` de PySAL implementa la p-mediana y el MCLP. Igual que con Moran y LISA (sección 2.2), la implementación propia se contrastará con él en un entorno aparte, sin añadirlo como dependencia del proyecto.
+- Las soluciones para distintos $k$ no tienen por qué estar anidadas: el óptimo con $k + 1$ centros puede no contener al de $k$. Por eso cada $k$ se resuelve por separado. El voraz, en cambio, sí da soluciones anidadas.
 
-### 3.4 Posible extensión
-Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gini o maximizar la accesibilidad mínima), que es no lineal. Encaja bien con la parte de heurísticas.
+### 3.4 Posibles extensiones
+- **Reubicar:** la misma plantilla total, repartida entre los centros actuales y los nuevos (el escenario alternativo de [D25](decisiones.md#d25)).
+- **Equidad:** optimizar directamente un objetivo de equidad, por ejemplo minimizar el Gini o maximizar la accesibilidad mínima. No es lineal, así que encaja con las heurísticas.
+- **Capacidad:** elegir también el tamaño $n$ de cada centro nuevo, con un presupuesto total de médicos.
+- **Candidatos reales:** solares de equipamiento sanitario del planeamiento municipal (pregunta abierta 7).
 
 ---
 
 ## Hallazgos del prototipo (centros de salud, Madrid)
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
+
+### Centros nuevos (2026-11-24, [D25](decisiones.md#d25))
+
+Secciones 3.0 a 3.3: centros nuevos de 17 médicos, 2462 candidatos (las secciones del municipio), $d_0 = 1500$ m. Cada solución se evalúa con el 3SFCA gaussiano de 1500 m. Red actual: 264 484 personas sin acceso, 820 m de distancia media al centro más cercano y un Gini por sección de 0,281.
+
+| Centros nuevos | MCLP: sin acceso | MCLP: distancia media | MCLP: Gini | p-mediana: sin acceso | p-mediana: distancia media | p-mediana: Gini |
+|---|---|---|---|---|---|---|
+| 1 | 234 049 | 800 m | 0,274 | 234 049 | 799 m | 0,274 |
+| 3 | 187 830 | 768 m | 0,265 | 188 720 | 767 m | 0,266 |
+| 5 | 158 364 | 752 m | 0,263 | 159 254 | 748 m | 0,262 |
+| 10 | 116 481 | 735 m | 0,260 | 143 109 | 718 m | 0,260 |
+
+- **Los centros van a los barrios nuevos.** El primero, con los dos modelos, va al Ensanche de Vallecas (30 435 personas pasan a tener un centro a 1,5 km). Con cinco, el MCLP añade Mirasierra, Valdefuentes (Valdebebas), Lucero y El Cañaveral. Son las mismas bolsas sin acceso de los hallazgos por edad.
+- **Rendimientos decrecientes.** Los cinco primeros centros dan cobertura a 106 000 personas, y los cinco siguientes solo a 42 000 más. Aun con diez, quedan 116 000 personas sin acceso, repartidas en bolsas pequeñas que ningún centro cubre a la vez.
+- **Los dos objetivos coinciden al principio y luego se separan.** Hasta cinco centros eligen casi los mismos barrios: la p-mediana pone en El Goloso el que el MCLP pone en Mirasierra, al lado. A partir de ahí, la p-mediana pone centros en barrios densos y ya cubiertos, como Vista Alegre y Pueblo Nuevo: no dan cobertura a nadie nuevo, pero acortan el paseo de mucha gente. Es el dilema clásico entre eficiencia (distancia total) y cobertura.
+- **Bajar la población sin acceso no siempre baja la desigualdad.** El Gini por sección cae de 0,281 a 0,260, pero no de forma monótona: pasa de 0,261 con 7 centros a 0,262 con 8 (MCLP). El Gini por barrio sube de 0,121 con 4 centros a 0,130 con 10. Un centro de 17 médicos en un barrio poco poblado da allí un acceso muy alto y aumenta la dispersión. Es un argumento para optimizar también un objetivo de equidad (sección 3.4).
+- **El voraz es casi óptimo.** En el MCLP consigue exactamente la misma cobertura que el óptimo para todos los $k$, aunque no siempre con los mismos candidatos: hay óptimos alternativos con secciones vecinas que cubren lo mismo. En la p-mediana coincide hasta $k = 6$, y desde ahí queda como mucho a un 0,15 % del óptimo. Con este tamaño, el exacto tarda 0,1 s (MCLP) y 2 s (p-mediana), así que el voraz no hace falta. Las heurísticas tendrán interés con problemas más grandes: más candidatos, toda la Comunidad o un objetivo de equidad no lineal.
+- **Cautela.** Los candidatos son puntos de demanda de secciones, no solares reales. La plantilla de 17 médicos es una hipótesis. Y el modelo no sabe si hay suelo disponible ni si el centro de al lado está saturado.
 
 ### Efecto borde (2026-11-24, [D24](decisiones.md#d24))
 
@@ -531,7 +566,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 4. ~~**Punto representativo de la zona:** ¿centroide geométrico o ponderado por población?~~ **Resuelta:** demanda en secciones censales y agregación a barrio (sección 1.4 y [D15](decisiones.md#d15)).
 5. ~~**Efecto borde:** los residentes de la periferia pueden usar recursos de municipios vecinos. ¿Se incluyen los recursos cercanos fuera del término municipal?~~ *Resuelta: [D24](decisiones.md#d24), sección 1.9.*
 6. **Demanda ponderada:** ¿población total o ponderada por edad según el tipo de recurso?
-7. **Candidatos para la optimización:** ¿solares municipales reales, una rejilla regular o los centroides de las zonas?
+7. **Candidatos para la optimización:** ¿solares municipales reales, una rejilla regular o los centroides de las zonas? *En parte resuelta: por ahora, los puntos de demanda de las secciones censales ([D25](decisiones.md#d25), sección 3.0). Quedan los solares reales como mejora.*
 8. **Hospitales como recurso aparte.** El prototipo solo incluye atención primaria. Los hospitales se tratarían como un recurso distinto, nunca mezclado con los centros de salud, porque cambian todos los parámetros del modelo:
    - **Umbral $d_0$:** al hospital no se va andando; habría que medir en tiempo de transporte público (o en coche) y con un umbral mucho mayor.
    - **Capacidad $S_j$:** con $S_j = 1$ un gran hospital contaría igual que un centro de salud; lo natural es usar camas.
@@ -555,6 +590,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 - Luo, J. (2014). Integrating the Huff model and floating catchment area methods to analyze spatial access to healthcare services. *Transactions in GIS*.
 - Luo, W. y Qi, Y. (2009). An enhanced two-step floating catchment area (E2SFCA) method for measuring spatial accessibility to primary care physicians. *Health & Place*.
 - Moran, P. A. P. (1950). Notes on continuous stochastic phenomena. *Biometrika*.
+- Nemhauser, G. L., Wolsey, L. A. y Fisher, M. L. (1978). An analysis of approximations for maximizing submodular set functions—I. *Mathematical Programming*.
 - O'Donnell, O., van Doorslaer, E., Wagstaff, A. y Lindelow, M. (2008). *Analyzing Health Equity Using Household Survey Data*. Banco Mundial (capítulo 8: el índice de concentración).
 - ReVelle, C. y Swain, R. (1970). Central facilities location. *Geographical Analysis*.
 - Wagstaff, A., van Doorslaer, E. y Paci, P. (1991). On the measurement of horizontal inequity in the delivery of health care. *Journal of Health Economics*.

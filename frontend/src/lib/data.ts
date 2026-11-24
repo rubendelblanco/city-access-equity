@@ -9,7 +9,8 @@ export type Method = '3sfca' | '2sfca' | 'official'
 export type Unit = 'zones' | 'sections'
 /** What the map colours: the accessibility index, its LISA clusters (D16) or the
  * extra distance to the assigned centre over the nearest one (section 1.8). */
-export type Layer = 'access' | 'lisa' | 'extra'
+// 'new': accessibility after opening the proposed new centres (section 3, D25)
+export type Layer = 'access' | 'lisa' | 'extra' | 'new'
 export type Cluster = 'high-high' | 'low-low' | 'high-low' | 'low-high' | 'not_significant'
 
 interface UnitProperties {
@@ -157,6 +158,66 @@ export interface Summary {
   age_groups: AgeGroups | null
   // What the neighbouring municipalities add (section 1.9, D24); null if nothing
   edge: EdgeEffect | null
+  // Location of new centres (sections 3.0-3.3, D25); null if not computed
+  optimization?: Optimization | null
+}
+
+// Location models (section 3): coverage = MCLP, distance = p-median
+export type LocationModel = 'coverage' | 'distance'
+
+export interface LocationSite {
+  section_id: string
+  zone: string
+  district: string
+  lon: number
+  lat: number
+  // Population with no centre within the threshold that this site alone covers
+  covered_population: number
+}
+
+// A proposed site as drawn on the map
+export interface ProposalProperties {
+  zone: string
+  district: string
+  covered_population: number
+  // Doctors of a new centre and coverage threshold, for the popup
+  capacity: number
+  threshold_m: number
+}
+
+export interface NetworkMetrics {
+  gini: number
+  gini_zones: number
+  zero_access_population: number
+  // Population-weighted mean walking distance to the nearest centre
+  mean_nearest_m: number
+}
+
+export interface LocationSolution extends NetworkMetrics {
+  k: number
+  opened: number
+  gain: number
+  seconds: number
+  greedy: { gain: number; gap: number; seconds: number; same_sites: boolean }
+  sites: LocationSite[]
+}
+
+export interface Optimization {
+  indicator: string
+  threshold_m: number
+  new_centre_capacity: number
+  max_k: number
+  candidates: number
+  baseline: NetworkMetrics
+  models: Record<LocationModel, LocationSolution[]>
+}
+
+// Accessibility after opening each exact solution, in the order of `sections` / `zones`
+export interface Scenarios {
+  indicator: string
+  sections: string[]
+  zones: string[]
+  models: Record<LocationModel, Record<string, { sections: number[]; zones: number[] }>>
 }
 
 export interface EdgeEffect {
@@ -191,6 +252,11 @@ export function parseIndicator(key: string): { method: Method; decay: Decay; thr
   if (key === 'access_official') return { method: 'official', decay: 'gaussian', threshold: 1500 }
   const [, method, decay, threshold] = key.split('_')
   return { method: method as Method, decay: decay as Decay, threshold: Number(threshold) }
+}
+
+/** Accessibility under every precomputed new-centre scenario (loaded on demand). */
+export function loadScenarios(city: string): Promise<Scenarios> {
+  return getJson<Scenarios>(`/data/${city}/scenarios_health_centres.json`)
 }
 
 async function getJson<T>(url: string): Promise<T> {
