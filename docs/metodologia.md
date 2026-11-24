@@ -255,17 +255,29 @@ El cociente $\bar{A}_1 / \bar{A}_5$ compara el 20 % con menos renta con el 20 % 
 
 **Sin contraste de significación, por ahora.** Las fórmulas habituales del error típico de $C$ suponen observaciones independientes, y aquí tanto el acceso como la renta tienen una fuerte autocorrelación espacial (sección 2.2), así que darían una precisión falsa. Se presentan como descriptivos; la inferencia espacial queda como pregunta abierta 11. Una regresión espacial del acceso sobre la renta es una posible extensión.
 
-### 2.4 Acceso por grupos de población (siguiente paso)
+### 2.4 Acceso por grupos de edad ([D23](decisiones.md#d23))
 
-El Gini y el LISA dicen *cuánto* y *dónde* es desigual el acceso, pero no *a quién* le toca el peor. Para un grupo $g$ (mayores de 65 años, menores de 15, población extranjera…), con $P_{ig}$ personas del grupo en la sección $i$, su **acceso medio** es:
+El Gini y el LISA dicen *cuánto* y *dónde* es desigual el acceso, pero no *a quién* le toca el peor. Aquí se mira por edad, porque niños y mayores son los que más usan la atención primaria y los mayores son los que peor andan.
 
-$$\bar{A}_g = \frac{\sum_i P_{ig} A_i}{\sum_i P_{ig}}$$
+**Grupos.** Con $P_{ig}$ personas del grupo $g$ en la sección $i$ (padrón por edad simple):
+- **Menores de 14 años (0 a 13):** la población que atiende pediatría en atención primaria. El corte sigue los tramos del Observatorio de Resultados del SERMAS ([D19](decisiones.md#d19)), donde la pediatría llega hasta los 13 años y el tramo de adultos empieza en los 14.
+- **65 años o más:** la población mayor.
+- **80 años o más:** la más dependiente y con más problemas de movilidad; está dentro del grupo anterior.
 
-Se compara con el del resto de la población, o con el de toda la ciudad ($\bar{A} = \sum_i P_i A_i / \sum_i P_i$), mediante el cociente $\bar{A}_g / \bar{A}$: si es menor que 1, el grupo vive, en promedio, en zonas peor servidas. También se puede calcular qué parte del grupo vive en secciones bajo-bajo o sin acceso, y compararla con la parte de la población total.
+**Acceso medio del grupo** y su cociente con el de toda la población:
 
-- **Datos:** el padrón por sección ya trae la edad y la nacionalidad (`datos.md`), así que no hace falta ninguna fuente nueva.
-- **Relación con la pregunta abierta 6:** allí la edad pondera la *demanda* (los mayores usan más el centro de salud); aquí sirve para *repartir* el resultado entre grupos. Son dos usos distintos y compatibles.
-- Es una medida próxima a los índices de exposición de la literatura sobre segregación (paquete `segregation` de PySAL), aplicada al acceso en lugar de a la composición de los vecindarios.
+$$\bar{A}_g = \frac{\sum_i P_{ig} A_i}{\sum_i P_{ig}}, \qquad \frac{\bar{A}_g}{\bar{A}}, \qquad \bar{A} = \frac{\sum_i P_i A_i}{\sum_i P_i}$$
+
+Si el cociente es menor que 1, el grupo vive, en promedio, en secciones peor servidas que la población total. Es una medida de *exposición* como las de la literatura sobre segregación (paquete `segregation` de PySAL), aplicada al acceso.
+
+**Además, para cada grupo:**
+- la **proporción sin acceso** ($A_i = 0$), frente a la de la población total;
+- la **proporción en secciones bajo-bajo** del LISA (sección 2.2), frente a la de la población total;
+- la **distancia media** al centro más cercano y la **distancia de más** al centro asignado (sección 1.8), ponderadas por la población del grupo. Para los mayores, la distancia a pie importa por sí misma, no solo a través del índice.
+
+**Qué se calcula.** Para todos los indicadores, solo por sección: los barrios no añaden información, porque la media del grupo es la misma calculada desde secciones o desde barrios ponderados por el grupo.
+
+**Qué no hace.** La edad solo sirve aquí para *repartir* el resultado entre grupos. El acceso $A_i$ es el de toda la población, con la demanda sin ponderar por edad. Ponderar la demanda (los mayores van más al médico) es la pregunta abierta 6, y separar la oferta de pediatría de la de medicina de familia para calcular un acceso propio de los niños es una posible extensión: el grupo de menores de 14 años coincide con el que atiende la pediatría.
 
 ### 2.5 Posible extensión: regionalización
 
@@ -309,6 +321,25 @@ Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gin
 ## Hallazgos del prototipo (centros de salud, Madrid)
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
+
+### Acceso por edad (2026-11-24, [D23](decisiones.md#d23))
+
+Sección 2.4, con el padrón del 1 de octubre de 2026, por sección censal.
+
+| | Menores de 14 | 65 o más | 80 o más | Toda la población |
+|---|---|---|---|---|
+| Personas | 368 946 | 729 341 | 254 063 | 3 535 865 |
+| Acceso frente a la media, 3SFCA gaussiano 1500 m | −4,8 % | +4,7 % | +6,0 % | |
+| Ídem, asignación oficial | −2,5 % | +2,0 % | +2,7 % | |
+| Sin centro a menos de 1500 m | 12,2 % | 4,4 % | 3,6 % | 7,6 % |
+| En secciones bajo-bajo (3SFCA) | 22,2 % | 15,1 % | 14,2 % | 18,0 % |
+| Distancia media al centro más cercano | 994 m | 750 m | 733 m | 844 m |
+
+- **Los niños son el grupo peor servido.** Tienen menos acceso que la media con los 13 indicadores (de −2,5 % a −5,7 %), viven un 18 % más lejos de su centro más cercano y la proporción de niños sin ningún centro a 1500 m (12,2 %; 45 000 menores de 14) es más del doble que la de los mayores.
+- **Se concentran en los barrios nuevos sin centro.** Los barrios con más niños sin acceso son Valdefuentes (con Valdebebas), El Cañaveral, Ensanche de Vallecas, El Goloso y Mirasierra. Allí entre el 17 % y el 24 % de la población sin acceso tiene menos de 14 años, frente al 10,4 % del conjunto de la ciudad. Los equipamientos llegan después que las familias jóvenes.
+- **Los mayores están algo mejor que la media.** Tienen entre un 2 % y un 8 % más de acceso según el indicador, viven más cerca de un centro y hay menos sin acceso. Se concentran en barrios consolidados y densos, con la red de centros ya hecha.
+- **La desventaja de los niños no es grande en médicos por habitante (−5 %), pero sí en distancia y en falta de centro.** Con el 3SFCA, la diferencia de acceso queda amortiguada porque los barrios nuevos tienen poca población compitiendo; lo que les falta es tener un centro cerca.
+- **Cautela.** El acceso es el de toda la población, con médicos de familia y pediatras sumados. Un acceso propio de los niños, con solo la oferta de pediatría, podría dar un resultado distinto (sección 2.4, «Qué no hace»).
 
 ### Acceso según la renta (2026-11-24, [D22](decisiones.md#d22))
 

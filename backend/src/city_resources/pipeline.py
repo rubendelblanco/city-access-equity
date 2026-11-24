@@ -40,6 +40,7 @@ from city_resources.models.autocorrelation import (
 )
 from city_resources.models.inequality import (
     concentration_index,
+    group_mean_ratio,
     quantile_groups,
     quantile_means,
     weighted_gini,
@@ -67,6 +68,9 @@ PER_POPULATION = 10_000
 # columns compared across them besides the accessibility indicators.
 INCOME_GROUPS = 5
 INCOME_DISTANCES = ("nearest_centre_m", "extra_distance_m")
+# Age groups compared with the whole population (section 2.4, D23): name ->
+# (first age, last age or None for open-ended). Under-14s match paediatrics.
+AGE_GROUPS = {"age_0_13": (0, 13), "age_65_plus": (65, None), "age_80_plus": (80, None)}
 # Fixed seed so the permutation p-values are reproducible (D16).
 AUTOCORRELATION_SEED = 2026
 
@@ -119,12 +123,17 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
         "sections": _autocorrelation(by_section),
         "zones": _autocorrelation(by_zone),
     }
+    age_groups = None
+    if hasattr(adapter, "load_section_age"):
+        by_section = _add_age_groups(by_section, adapter.load_section_age(city, raw))
+        age_groups = _age_group_access(by_section)
     by_section.to_parquet(processed / "accessibility_health_centres_sections.parquet")
     by_zone.to_parquet(processed / "accessibility_health_centres.parquet")
 
     summary = _summary(city.name, by_zone, by_section, centres, moran_by_level)
     summary["validation"] = validation
     summary["income"] = income_relation
+    summary["age_groups"] = age_groups
     _export_web(by_zone, by_section, centres, summary, web)
     default = summary["default"]
     log.info(
@@ -332,6 +341,71 @@ def _income_relation(by_section: gpd.GeoDataFrame, measures: list[str], year: in
             .tolist(),
             "indicators": indicators,
             "distances": {c: describe(by_section[c], income, 1) for c in INCOME_DISTANCES},
+        }
+    return result
+
+
+def _add_age_groups(by_section: gpd.GeoDataFrame, ages: pd.DataFrame) -> gpd.GeoDataFrame:
+    """Add a `population_<group>` column per age group in AGE_GROUPS (D23)."""
+    totals = ages.groupby("section_id")["population"].sum()
+    expected = by_section.set_index("section_id")["population"]
+    if not totals.reindex(expected.index).eq(expected).all():
+        raise ValueError("Population by age does not add up to the section population")
+    columns = {}
+    for group, (first, last) in AGE_GROUPS.items():
+        in_group = ages["age"] >= first
+        if last is not None:
+            in_group &= ages["age"] <= last
+        counts = ages[in_group].groupby("section_id")["population"].sum()
+        columns[f"population_{group}"] = (
+            counts.reindex(by_section["section_id"]).fillna(0).astype(int).to_numpy()
+        )
+    return by_section.assign(**columns)
+
+
+def _age_group_access(by_section: gpd.GeoDataFrame) -> dict:
+    """Accessibility and distances of each age group against the whole
+    population (section 2.4, D23). By census section only."""
+    population = by_section["population"].to_numpy(dtype=float)
+
+    def shares(weights: np.ndarray, column: str) -> dict:
+        total = weights.sum()
+        return {
+            "zero_access_share": round(float(weights[by_section[column] == 0].sum() / total), 4),
+            "low_low_share": round(
+                float(weights[by_section[f"lisa_{column}"] == "low-low"].sum() / total), 4
+            ),
+        }
+
+    def distances(weights: np.ndarray) -> dict:
+        return {
+            c: round(float(np.average(by_section[c], weights=weights)), 1) for c in INCOME_DISTANCES
+        }
+
+    result: dict = {
+        "total": {
+            "population": int(population.sum()),
+            "indicators": {c: shares(population, c) for c in _indicators(by_section)},
+            "distances": distances(population),
+        },
+        "groups": {},
+    }
+    for group, (first, last) in AGE_GROUPS.items():
+        weights = by_section[f"population_{group}"].to_numpy(dtype=float)
+        indicators = {}
+        for column in _indicators(by_section):
+            values = by_section[column]
+            indicators[column] = {
+                "mean": round(float(np.average(values, weights=weights)), 3),
+                "ratio": round(group_mean_ratio(values, weights, population), 4),
+                **shares(weights, column),
+            }
+        result["groups"][group] = {
+            "first_age": first,
+            "last_age": last,
+            "population": int(weights.sum()),
+            "indicators": indicators,
+            "distances": distances(weights),
         }
     return result
 

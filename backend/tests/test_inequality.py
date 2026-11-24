@@ -6,6 +6,7 @@ import pytest
 from city_resources.models.inequality import (
     concentration_index,
     fractional_rank,
+    group_mean_ratio,
     quantile_means,
     weighted_gini,
 )
@@ -83,3 +84,22 @@ def test_quantile_means_weights_and_empty_groups():
 def test_rejects_missing_values():
     with pytest.raises(ValueError):
         concentration_index([1.0, np.nan], [1.0, 2.0], [1.0, 1.0])
+
+
+def test_group_mean_ratio_hand_example():
+    # Overall mean (10*2 + 10*4) / 20 = 3; the group (1 and 4 people) has
+    # (1*2 + 4*4) / 5 = 3.6, so the ratio is 1.2.
+    assert group_mean_ratio([2.0, 4.0], [1.0, 4.0], [10.0, 10.0]) == pytest.approx(1.2)
+
+
+def test_group_mean_ratio_is_one_for_a_proportional_group():
+    rng = np.random.default_rng(3)
+    a, p = rng.uniform(0, 10, 30), rng.uniform(1, 100, 30)
+    assert group_mean_ratio(a, 0.2 * p, p) == pytest.approx(1.0)
+
+
+def test_group_mean_ratio_edge_cases():
+    assert np.isnan(group_mean_ratio([1.0, 2.0], [0.0, 0.0], [1.0, 1.0]))
+    assert np.isnan(group_mean_ratio([0.0, 0.0], [1.0, 1.0], [1.0, 1.0]))
+    with pytest.raises(ValueError):
+        group_mean_ratio([1.0, 2.0], [2.0, 0.0], [1.0, 1.0])  # group larger than the unit

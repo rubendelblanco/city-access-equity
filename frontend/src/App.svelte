@@ -57,6 +57,17 @@
   const format = new Intl.NumberFormat('es-ES')
   const formatPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
   const formatSigned = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3, signDisplay: 'exceptZero' })
+  const formatSignedPercent = new Intl.NumberFormat('es-ES', {
+    style: 'percent',
+    maximumFractionDigits: 1,
+    signDisplay: 'exceptZero',
+  })
+
+  function ageLabel(first: number, last: number | null): string {
+    if (last === null) return `${first} años o más`
+    if (first === 0) return `Menores de ${last + 1}`
+    return `De ${first} a ${last} años`
+  }
 </script>
 
 <main>
@@ -173,6 +184,35 @@
             </small>
           </dd>
         {/if}
+        {#if s.age_groups}
+          {@const ages = s.age_groups}
+          <dt>Acceso por edad</dt>
+          <dd>
+            <table class="ages">
+              <thead>
+                <tr><th></th><th>Acceso</th><th>Sin centro</th><th>Distancia</th></tr>
+              </thead>
+              <tbody>
+                {#each Object.values(ages.groups) as group (group.first_age)}
+                  {@const g = group.indicators[indicator]}
+                  <tr>
+                    <th>{ageLabel(group.first_age, group.last_age)}</th>
+                    <td>{formatSignedPercent.format(g.ratio - 1)}</td>
+                    <td>{formatPercent.format(g.zero_access_share)}</td>
+                    <td>{format.format(Math.round(group.distances.nearest_centre_m))} m</td>
+                  </tr>
+                {/each}
+                <tr class="total">
+                  <th>Toda la población</th>
+                  <td>—</td>
+                  <td>{formatPercent.format(ages.total.indicators[indicator].zero_access_share)}</td>
+                  <td>{format.format(Math.round(ages.total.distances.nearest_centre_m))} m</td>
+                </tr>
+              </tbody>
+            </table>
+            <small>Acceso: médicos por habitante del grupo frente a la media de toda la población, con el modelo, la distancia y el peso elegidos. Sin centro: parte del grupo sin ningún centro a su alcance. Distancia: media a pie al centro más cercano. Por sección censal.</small>
+          </dd>
+        {/if}
         <dt>Población sin centro a su alcance</dt>
         <dd>
           {format.format(s.zero_access_population[indicator])}
@@ -261,6 +301,33 @@
   .check {
     display: block;
     margin: -0.25rem 0 0.75rem;
+  }
+
+  .ages {
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    margin: 0.25rem 0;
+  }
+
+  .ages th,
+  .ages td {
+    padding: 0.1rem 0.3rem;
+    text-align: right;
+    vertical-align: bottom;
+  }
+
+  .ages thead th {
+    font-weight: 400;
+    opacity: 0.75;
+  }
+
+  .ages tbody th {
+    text-align: left;
+    font-weight: 400;
+  }
+
+  .ages .total {
+    border-top: 1px solid rgb(127 127 127 / 0.35);
   }
 
   .error {

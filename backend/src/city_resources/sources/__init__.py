@@ -11,6 +11,8 @@ Common schema (all geometries in the city's metric CRS):
 - section income (optional, `load_section_income`): section_id,
   income_median_equivalised (main measure), income_net_mean_per_person, plus
   the reference year
+- section age (optional, `load_section_age`): section_id, age (single years,
+  the last band open-ended), population
 
 A city without finer demand units can return its zones as sections, with
 section_id equal to zone_id.

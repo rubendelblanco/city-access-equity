@@ -83,7 +83,8 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
   - La ficha enlaza un nombre de fichero con fecha (`200076_20261029_160704.csv`) que cambia con cada actualización. Cualquier nombre tras `/download/` sirve, así que se usa uno fijo (`padron.csv`).
   - Los códigos de barrio no siguen el formato del shapefile: `COD_DIST_BARRIO` es distrito × 100 + barrio (`1902`), y en el shapefile, distrito × 10 + barrio (`192`). Por eso el barrio de cada sección se toma del shapefile.
   - Una sección (`19036`) tiene 3 habitantes asignados a un barrio distinto del de su geometría. Se suman todos a la sección.
-- **Notas:** trae la edad, que servirá para ponderar la demanda (pregunta abierta 6).
+  - Unas pocas filas no tienen sección censal (3 personas en la descarga del 1 de octubre de 2026: una en Tetuán y dos en Villaverde). Se descartan.
+- **Notas:** trae la edad simple, que se usa para el acceso por grupos de edad (`metodologia.md`, sección 2.4, [D23](decisiones.md#d23); `load_section_age`) y servirá para ponderar la demanda (pregunta abierta 6). La última edad es «100 o +».
 
 ### Centros de salud
 - **Estado:** en uso

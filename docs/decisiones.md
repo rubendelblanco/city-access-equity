@@ -298,3 +298,18 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - Regresión espacial del acceso sobre la renta: más potente, pero añade un modelo con sus propios supuestos; queda como extensión.
   - Índice de concentración corregido (Erreygers o Wagstaff): pensados para variables acotadas, como una proporción; el acceso no tiene máximo natural.
 
+<a id="d23"></a>
+
+## D23 · Acceso por grupos de edad: menores de 14, 65 o más y 80 o más
+- **Fecha:** 2026-11-24
+- **Estado:** provisional
+- **Decisión:** comparar el acceso medio de tres grupos de edad con el de toda la población: menores de 14 años (0 a 13), 65 o más y 80 o más (`metodologia.md`, sección 2.4). Para cada uno: el cociente $\bar{A}_g / \bar{A}$, la proporción sin acceso y en secciones bajo-bajo, y la distancia media al centro más cercano y al asignado. Para todos los indicadores, por sección, con el padrón por edad simple.
+- **Motivo:**
+  - Son los grupos que más usan la atención primaria. Los de 80 o más son además los que peor andan, así que la distancia a pie les pesa más.
+  - El corte en los 14 años sigue los tramos del Observatorio de Resultados (pediatría hasta los 13 años), lo que deja preparada una extensión con la oferta de pediatría separada. Se aparta del grupo demográfico habitual de 0 a 14 años, que mezclaría un año de población adulta para el centro de salud.
+  - El cociente es fácil de leer y de explicar («los mayores tienen un X % menos de acceso que la media»), y el padrón por sección ya trae la edad: no hace falta ninguna fuente nueva.
+- **Alternativas descartadas por ahora:**
+  - Ponderar la demanda por edad: cambia el modelo de acceso, no cómo se reparte; es la pregunta abierta 6.
+  - Un índice de concentración ordenado por la proporción de mayores de la sección: mezcla la composición de la sección con el acceso y se lee peor que el cociente.
+  - Grupos por nacionalidad: el padrón la trae y sería fácil añadirlos, pero la pregunta es la edad; quedan como extensión.
+

@@ -79,6 +79,9 @@ POPULATION_COLUMNS = [
     "EXTRANJEROSMUJERES",
 ]
 
+# Last age band of the padrón, which groups everybody aged 100 or more.
+PADRON_LAST_AGE_BAND = "100 o +"
+
 
 def fetch(city: CityConfig, raw_dir: Path, *, force: bool = False) -> None:
     """Download every raw file of the city into `raw_dir`."""
@@ -248,7 +251,8 @@ def _load_section_population(path: Path) -> pd.DataFrame:
     if len(dates) != 1:
         raise ValueError(f"Expected a single padrón date, got {list(dates)}")
     # A few sections have rows under more than one neighbourhood code; the
-    # neighbourhood is taken from the section geometry, so sum them all.
+    # neighbourhood is taken from the section geometry, so sum them all. Rows
+    # without a section (a handful of people, docs/datos.md) are left out.
     population = df.groupby("COD_DIST_SECCION")["population"].sum()
     return pd.DataFrame(
         {
@@ -257,6 +261,33 @@ def _load_section_population(path: Path) -> pd.DataFrame:
             "population_date": str(dates[0]),
         }
     )
+
+
+def load_section_age(city: CityConfig, raw_dir: Path) -> pd.DataFrame:
+    """Population per census section and single year of age, from the padrón (D23).
+
+    Columns: section_id, age (years; the padrón's last band, "100 o +", is
+    100), population. Sums to the section population of `load_sections`.
+    """
+    df = pd.read_csv(
+        raw_dir / city.sources["section_population"].file,
+        sep=";",
+        encoding="utf-8-sig",
+        usecols=["COD_DIST_SECCION", "COD_EDAD_INT", *POPULATION_COLUMNS],
+        dtype={"COD_EDAD_INT": str},
+    )
+    # A handful of people have no census section (docs/datos.md); like in
+    # `_load_section_population`, they are left out.
+    df = df[df["COD_DIST_SECCION"].notna()]
+    age = df["COD_EDAD_INT"].str.strip().replace({PADRON_LAST_AGE_BAND: "100"})
+    if not age.str.fullmatch(r"\d{1,3}").all():
+        raise ValueError(f"Unexpected padrón ages: {sorted(age[~age.str.isdigit()].unique())}")
+    df = df.assign(
+        section_id=df["COD_DIST_SECCION"].astype(int).astype(str),
+        age=age.astype(int),
+        population=df[POPULATION_COLUMNS].sum(axis=1),
+    )
+    return df.groupby(["section_id", "age"], as_index=False)["population"].sum()
 
 
 def load_section_income(

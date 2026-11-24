@@ -1,5 +1,5 @@
-"""Inequality measures. Implements sections 2.1 (Gini) and 2.3 (income-related
-inequality) of docs/metodologia.md."""
+"""Inequality measures. Implements sections 2.1 (Gini), 2.3 (income-related
+inequality) and 2.4 (access by population group) of docs/metodologia.md."""
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -104,3 +104,22 @@ def quantile_means(
     weight = np.bincount(group, weights=p, minlength=n_groups)
     weighted_sum = np.bincount(group, weights=p * a, minlength=n_groups)
     return np.divide(weighted_sum, weight, out=np.full(n_groups, np.nan), where=weight > 0)
+
+
+def group_mean_ratio(values: ArrayLike, group_weights: ArrayLike, weights: ArrayLike) -> float:
+    """Mean of `values` for a population group over the mean for everybody (section 2.4).
+
+    (sum_i P_ig A_i / sum_i P_ig) / (sum_i P_i A_i / sum_i P_i). Below 1 when
+    the group lives, on average, in units with lower values. NaN when the group
+    is empty or the overall mean is 0.
+    """
+    a, p = _check_weighted(values, weights)
+    g = np.asarray(group_weights, dtype=np.float64)
+    if g.shape != a.shape:
+        raise ValueError("group_weights must have the same shape as values")
+    if (g < 0).any() or (g > p).any():
+        raise ValueError("group weights must be between 0 and the total weights")
+    overall = (p * a).sum() / p.sum()
+    if g.sum() == 0 or overall == 0:
+        return float("nan")
+    return float((g * a).sum() / g.sum() / overall)

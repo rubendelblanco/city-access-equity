@@ -103,6 +103,30 @@ export interface IncomeRelation {
   measures: Record<string, IncomeMeasure>
 }
 
+// Accessibility of age groups against the whole population (section 2.4, D23)
+interface PopulationShares {
+  // Share of the population (or group) with zero access / in low-low LISA sections
+  zero_access_share: number
+  low_low_share: number
+}
+
+type DistanceMeans = Record<'nearest_centre_m' | 'extra_distance_m', number>
+
+export interface AgeGroup {
+  first_age: number
+  // null for an open-ended group ("65 or more")
+  last_age: number | null
+  population: number
+  // mean: group mean; ratio: group mean over the mean of the whole population
+  indicators: Record<string, PopulationShares & { mean: number; ratio: number }>
+  distances: DistanceMeans
+}
+
+export interface AgeGroups {
+  total: { population: number; indicators: Record<string, PopulationShares>; distances: DistanceMeans }
+  groups: Record<string, AgeGroup>
+}
+
 export interface Summary {
   city: string
   resource: string
@@ -126,6 +150,8 @@ export interface Summary {
   validation: Validation
   // null for cities without income data
   income: IncomeRelation | null
+  // null for cities without population by age
+  age_groups: AgeGroups | null
 }
 
 export type Zones = FeatureCollection<Polygon | MultiPolygon, ZoneProperties>
