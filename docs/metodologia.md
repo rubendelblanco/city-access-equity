@@ -86,15 +86,15 @@ donde $M_j$ son las plazas de medicina de familia y $Q_j$ las de pediatría del 
 
 ### 1.6 Validación con la población asignada
 
-El 2SFCA supone que cada centro atiende a la población que tiene alrededor, pesada por la distancia. En la realidad, cada persona tiene asignado un centro (por su zona básica de salud), y el SERMAS publica cuántas personas tiene asignadas cada centro ([D19](decisiones.md#d19)). Comparar las dos cosas indica si el modelo reparte la demanda de forma realista.
+Los modelos de accesibilidad suponen que cada centro atiende a la población que tiene alrededor, pesada por la distancia. En la realidad, cada persona tiene asignado un centro (por su zona básica de salud), y el SERMAS publica cuántas personas tiene asignadas cada centro ([D19](decisiones.md#d19)). Comparar las dos cosas indica si un modelo reparte la demanda de forma realista. Se validan **el 2SFCA y el 3SFCA** (sección 1.7), con todos sus umbrales y decaimientos, frente a la misma referencia y con las mismas métricas, de modo que también se pueden comparar entre sí.
 
-**Lo que dice el modelo.** La demanda que «ve» el centro $j$ es el denominador del paso 1 (secciones 1.1 y 1.2), y su cociente oferta-demanda es $R_j$:
+**Lo que dice cada modelo.** La demanda que «ve» el centro $j$ es el denominador del paso 1, y su cociente oferta-demanda es $R_j = S_j / D_j$:
 
-$$D_j = \sum_k P_k\, W(d_{kj}), \qquad R_j = \frac{S_j}{D_j}$$
+$$D_j^{\text{2SFCA}} = \sum_k P_k\, W(d_{kj}) \quad \text{(secciones 1.1 y 1.2)}, \qquad D_j^{\text{3SFCA}} = \sum_k G_{kj}\, P_k\, W(d_{kj}) \quad \text{(sección 1.7)}$$
 
 **La referencia.** $N_j$ es la población asignada al centro $j$ (suma de los tramos de edad del Observatorio de Resultados: 0–2, 3–6, 7–13, 14–64 y 65 o más años). Su cociente real es $S_j / N_j$, los médicos por persona asignada.
 
-**Problema de escala.** Las áreas de captación se solapan: una persona con dos centros a su alcance cuenta en los dos, así que $\sum_j D_j$ es mayor que la población. En cambio, la asignación real reparte a cada persona en un solo centro. Por eso se compara la *forma* y no los valores absolutos:
+**Problema de escala.** En el 2SFCA las áreas de captación se solapan: una persona con dos centros a su alcance cuenta en los dos, así que $\sum_j D_j$ es mayor que la población. En el 3SFCA la población se reparte, pero $\sum_j D_j$ tampoco coincide con ella, porque $W$ entra dos veces. En cambio, la asignación real reparte a cada persona en un solo centro. Por eso se compara la *forma* y no los valores absolutos:
 
 - **Correlación de rangos (Spearman)** entre $D_j$ y $N_j$: ¿los centros a los que el modelo atribuye más demanda son los que más población tienen asignada? Es la comprobación principal.
 - **Correlación de rangos entre $R_j$ y $S_j / N_j$:** es la cantidad que pasa al paso 2 y, por tanto, a $A_i$. Hay que leerla con cuidado: las dos llevan $S_j$ en el numerador, lo que infla algo la correlación.
@@ -111,8 +111,6 @@ Esta regla sí reparte a cada persona en un solo centro, así que sus valores se
 - Las fechas no coinciden: la población asignada es la media o el corte del año del Observatorio, y el padrón es mensual.
 - Se excluyen los centros sin dato en el Observatorio.
 - No se calibra nada automáticamente: el resultado informa la elección del umbral (pregunta abierta 3), pero no la fija.
-
-La validación se aplica igual al 2SFCA y al 3SFCA (sección 1.7), cambiando $D_j$ por la demanda que ve cada centro en cada modelo.
 
 ### 1.7 3SFCA: competencia entre centros (Wan, Zou y Sternberg, 2012)
 
@@ -279,20 +277,26 @@ Gaussiano con 1500 m salvo que se indique otra cosa. Las cifras del 2SFCA son la
 
 ### Validación con la población asignada (2026-11-24, [D19](decisiones.md#d19))
 
-Población asignada del Observatorio de Resultados (2025) para 128 de los 129 centros (falta Butarque): 3 476 819 personas, el 98,3 % del padrón. Método en la sección 1.6.
+Población asignada del Observatorio de Resultados (2025) para 128 de los 129 centros (falta Butarque): 3 476 819 personas, el 98,3 % del padrón. Método en la sección 1.6. Se validan los dos modelos con los seis umbrales y decaimientos.
 
-| Comparación con $N_j$ | Spearman | Error relativo típico |
-|---|---|---|
-| Asignación al centro más cercano, $\hat{N}_j$ | 0,67 | 23 % |
-| Demanda del 2SFCA, $D_j$ (gaussiano, 1500 m) | 0,03 | 61 % |
-| $D_j$ con los otros cinco indicadores | entre −0,06 y 0,09 | entre 51 % y 71 % |
-| $R_j$ frente a $S_j / N_j$ (los seis indicadores) | entre 0,16 y 0,19 | — |
+**Demanda de cada centro, $D_j$, frente a la población asignada, $N_j$:**
 
-- **La demanda que el 2SFCA atribuye a cada centro no se parece a la real.** La correlación es prácticamente nula con todos los umbrales y decaimientos. En cambio, la regla del centro más cercano, sin ningún parámetro, llega a 0,67: la asignación real por zona básica de salud se parece mucho a la cercanía.
-- **Por qué falla: el 2SFCA no reparte la demanda entre centros que compiten.** Una persona con cinco centros a su alcance cuenta entera en los cinco. Así, $D_j$ mide la población que hay alrededor del centro (sobre todo, la densidad del entorno), no la que lo usa: en el centro de la ciudad, donde los centros están juntos, todos ven mucha demanda; en la periferia, un centro grande que atiende a un área extensa ve poca. Es un problema conocido en la bibliografía (sobreestimación de la demanda por solapamiento de áreas de captación), que motivó las variantes con competencia, como el 3SFCA (Wan, Zou y Sternberg, 2012) y el 2SFCA con modelo de Huff (Luo, 2014).
-- **Exploración fuera del pipeline**, después incorporada como 3SFCA ([D20](decisiones.md#d20)): repartiendo la población de cada sección entre los centros a su alcance en proporción a $W(d_{kj})$, como en el 3SFCA, la correlación sube a entre 0,42 y 0,60 (0,58 con gaussiano y 1500 m). La competencia explica casi toda la diferencia. Ver «Con 3SFCA como indicador principal».
-- **La plantilla está dimensionada según la población asignada:** la correlación de rangos entre $S_j$ y $N_j$ es 0,93. Es decir, el SERMAS reparte los médicos en proporción a quien tiene asignado cada centro, y $S_j / N_j$ es casi igual en todos. Las diferencias de acceso no vienen tanto de que unos centros tengan menos médicos por paciente como de dónde están los centros respecto a la población.
-- **Qué implica para los resultados anteriores.** Los $A_i$ siguen midiendo bien lo que dice su definición (oferta cercana frente a población cercana), y la conservación se cumple. Pero el paso 1 no reproduce cómo se reparte la demanda en la realidad, así que conviene contrastar el Gini, el I de Moran y LISA con una variante con competencia antes de presentarlos como resultado final.
+| Decaimiento y umbral | 3SFCA: Spearman | 3SFCA: error típico | 2SFCA: Spearman | 2SFCA: error típico |
+|---|---|---|---|---|
+| Gaussiano, 1000 m | 0,42 | 37 % | 0,09 | 51 % |
+| Gaussiano, 1500 m | **0,58** | **23 %** | 0,03 | 61 % |
+| Gaussiano, 2000 m | **0,60** | **22 %** | −0,01 | 58 % |
+| Binario, 1000 m | 0,44 | 31 % | 0,05 | 71 % |
+| Binario, 1500 m | 0,53 | 23 % | 0,01 | 59 % |
+| Binario, 2000 m | 0,45 | 28 % | −0,06 | 58 % |
+| *Referencia: centro más cercano, $\hat{N}_j$* | *0,67* | *23 %* | | |
+
+- **El 2SFCA no reproduce el reparto real de la demanda.** Su correlación es prácticamente nula con todos los umbrales y decaimientos. Una persona con cinco centros a su alcance cuenta entera en los cinco, así que $D_j$ mide la población que hay alrededor del centro (sobre todo, la densidad del entorno), no la que lo usa: en el centro de la ciudad, donde los centros están juntos, todos ven mucha demanda; en la periferia, un centro grande que atiende a un área extensa ve poca. Es un problema conocido en la bibliografía (sobreestimación de la demanda por solapamiento de áreas de captación), que motivó las variantes con competencia, como el 3SFCA (Wan, Zou y Sternberg, 2012) y el 2SFCA con modelo de Huff (Luo, 2014).
+- **El 3SFCA sí lo reproduce en buena medida.** Repartir la población de cada sección entre los centros a su alcance sube la correlación a entre 0,42 y 0,60 y baja el error típico a entre el 22 % y el 37 %. La competencia explica casi toda la diferencia. Este resultado es el que justifica el cambio de indicador principal ([D20](decisiones.md#d20)).
+- **Ningún modelo supera a la regla del centro más cercano** (0,67, sin parámetros). Es razonable: la asignación real es por zona básica de salud, que se parece mucho a la cercanía, mientras que el 3SFCA deja que la gente se reparta entre varios centros. Indica que hay margen de mejora, por ejemplo con decaimientos más pronunciados o con el modelo de Huff.
+- **Umbral (pregunta abierta 3).** Con el 3SFCA, el gaussiano con 1500 y 2000 m ajusta mejor que con 1000 m; los umbrales cortos dejan a muchos centros sin la demanda que realmente atienden. Es un argumento a favor de no bajar de 1500 m, aunque no fija el valor.
+- **El cociente $R_j$ frente a $S_j / N_j$ correlaciona poco en los dos modelos** (entre 0,10 y 0,22). No es un fallo del modelo: la plantilla está dimensionada según la población asignada (la correlación de rangos entre $S_j$ y $N_j$ es 0,93), así que los médicos por persona asignada son casi iguales en todos los centros (variación típica del 15 %), y con tan poca variación el orden entre centros es casi aleatorio.
+- **Consecuencia sobre la equidad:** como el SERMAS reparte los médicos en proporción a quien tiene asignado cada centro, las diferencias de acceso no vienen tanto de que unos centros tengan menos médicos por paciente como de dónde están los centros respecto a la población.
 
 ### Con capacidad real (2026-11-22, [D17](decisiones.md#d17))
 

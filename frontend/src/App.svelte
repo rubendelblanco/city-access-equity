@@ -137,8 +137,9 @@
         </dd>
         <dt>Validación con la población asignada</dt>
         <dd>
-          Correlación de rangos con la población asignada a cada centro:
-          {s.validation.indicators[indicator]?.demand.spearman.toFixed(2)} para la demanda del modelo ·
+          Correlación de rangos entre la demanda de cada modelo y la población asignada a cada centro, con esta distancia y este peso:
+          {s.validation.indicators[indicatorKey('3sfca', decay, threshold)]?.demand.spearman.toFixed(2)} con competencia (3SFCA) ·
+          {s.validation.indicators[indicatorKey('2sfca', decay, threshold)]?.demand.spearman.toFixed(2)} clásico (2SFCA) ·
           {s.validation.nearest.spearman.toFixed(2)} asignando cada sección a su centro más cercano
           <small>({s.validation.centres} centros con dato del SERMAS)</small>
         </dd>

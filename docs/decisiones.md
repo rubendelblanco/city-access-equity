@@ -230,14 +230,16 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 
 <a id="d19"></a>
 
-## D19 · Validación del 2SFCA con la población asignada a cada centro
+## D19 · Validación de los modelos de accesibilidad con la población asignada a cada centro
 - **Fecha:** 2026-11-24
 - **Estado:** provisional
-- **Decisión:** comparar la demanda que el modelo atribuye a cada centro, $D_j = \sum_k P_k W(d_{kj})$, con su población asignada según el Observatorio de Resultados del SERMAS, mediante la correlación de rangos y un error relativo típico tras reescalar. Se compara también con la asignación de cada sección a su centro más cercano. Formulación en `metodologia.md`, sección 1.6.
+- **Decisión:** comparar la demanda que cada modelo atribuye a cada centro ($D_j = \sum_k P_k W(d_{kj})$ en el 2SFCA; $D_j = \sum_k G_{kj} P_k W(d_{kj})$ en el 3SFCA) con su población asignada según el Observatorio de Resultados del SERMAS, mediante la correlación de rangos y un error relativo típico tras reescalar. Se validan **los dos modelos con todos sus umbrales y decaimientos**, siempre frente a la misma referencia, y se compara también con la asignación de cada sección a su centro más cercano. Formulación en `metodologia.md`, sección 1.6.
+- **Historia:** se planteó para el 2SFCA, el único modelo que había entonces. Su resultado (correlación de 0,03) motivó el 3SFCA ([D20](#d20)), y desde ese momento la validación se aplica a los dos; es lo que permite justificar el cambio de modelo con datos.
 - **Motivo:**
   - Es la única referencia observada de cuánta población atiende cada centro; sin ella, el umbral y el decaimiento solo se justifican con la bibliografía.
   - La correlación de rangos no depende de la escala, y hace falta porque las áreas de captación del modelo se solapan y la asignación real no.
   - La regla del centro más cercano da un punto de comparación: indica cuánto se acerca a la realidad un modelo sin parámetros.
+  - Validar los modelos frente a la misma referencia y con las mismas métricas permite compararlos entre sí, no solo con la realidad.
 - **Alternativas descartadas:**
   - Calibrar $d_0$ minimizando el error: con 129 centros y un modelo tan simple, ajustaría ruido y mezclaría la validación con el ajuste. Se deja como información para la pregunta abierta 3.
   - Usar las consultas como referencia: dependen de la frecuentación y de la plantilla, no solo de la población.
