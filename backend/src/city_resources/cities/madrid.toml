@@ -51,3 +51,9 @@ file = "primary_care_results.csv"
 # the file: see madrid_health_zones.csv and docs/datos.md.
 url = "https://datos.comunidad.madrid/dataset/0fb0c380-477c-4396-b2d1-f0f2ed90bb38/resource/8c510ba5-fb50-4237-a6db-08be69159b8e/download/zonas_basicas_salud_21_60ymas.zip"
 file = "health_zones.zip"
+
+[sources.section_income]
+# INE, Atlas de Distribución de Renta de los Hogares: "Indicadores de renta media y
+# mediana" by census section, province of Madrid (table 31097), all years (D22).
+url = "https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31097.csv"
+file = "section_income.csv"

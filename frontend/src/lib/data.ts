@@ -36,6 +36,9 @@ export interface ZoneProperties extends UnitProperties {
 
 export interface SectionProperties extends UnitProperties {
   section_id: string
+  // INE income atlas, euros per year (D22); absent for cities without income data
+  income_median_equivalised?: number
+  income_net_mean_per_person?: number
 }
 
 export interface CentreProperties {
@@ -76,6 +79,30 @@ export interface Validation {
   indicators: Record<string, { demand: ValidationMetrics; ratio: { spearman: number } }>
 }
 
+// Accessibility and distances by income of the census section (section 2.3, D22)
+export interface IncomeDescription {
+  // Positive: concentrated among the better-off; negative: among the worse-off
+  concentration: number
+  // Weighted mean per income quintile, poorest first
+  quantile_means: number[]
+}
+
+export interface IncomeMeasure {
+  // Mean income and population of each quintile, poorest first
+  quantile_income: number[]
+  quantile_population: number[]
+  indicators: Record<string, IncomeDescription & { spearman: number }>
+  distances: Record<'nearest_centre_m' | 'extra_distance_m', IncomeDescription>
+}
+
+export interface IncomeRelation {
+  year: number
+  // Key of the main income measure in `measures`
+  main: string
+  groups: number
+  measures: Record<string, IncomeMeasure>
+}
+
 export interface Summary {
   city: string
   resource: string
@@ -97,6 +124,8 @@ export interface Summary {
   moran: Record<Unit, Record<string, MoranSummary>>
   lisa_clusters: Record<Unit, Record<string, Partial<Record<Cluster, number>>>>
   validation: Validation
+  // null for cities without income data
+  income: IncomeRelation | null
 }
 
 export type Zones = FeatureCollection<Polygon | MultiPolygon, ZoneProperties>

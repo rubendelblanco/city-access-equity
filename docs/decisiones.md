@@ -275,3 +275,26 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Alternativas descartadas:**
   - Asignar cada zona al centro que cae dentro de su polígono: falla en 41 casos, porque muchos centros están en el límite de su zona.
   - Preguntar a la Consejería de Sanidad por la relación oficial: sería lo mejor, pero no depende de nosotros; queda como mejora.
+
+<a id="d22"></a>
+
+## D22 · Relación con la renta: índice de concentración y quintiles, por sección
+- **Fecha:** 2026-11-24
+- **Estado:** provisional
+- **Decisión:** medir si el peor acceso les toca a los que tienen menos renta con el índice de concentración $C$ del acceso ordenado por la renta de la sección y con el acceso medio por quintil de renta, sin contraste de significación por ahora (`metodologia.md`, sección 2.3). Detalles:
+  - **Renta:** Atlas de Distribución de Renta de los Hogares (INE), último año disponible (2024), que usa el mismo seccionado que el padrón y los límites municipales.
+  - **Medida principal:** mediana de la renta por unidad de consumo. **Robustez:** renta neta media por persona.
+  - **Nivel:** solo sección censal.
+  - **Indicadores:** todos (3SFCA, 2SFCA y oficial), más la distancia al centro más cercano y la distancia de más al centro asignado.
+- **Motivo:**
+  - El índice de concentración es la medida estándar de desigualdad *socioeconómica* en salud: resume en un número con signo si algo se concentra en los ricos o en los pobres, y se lee en una curva, como el Gini.
+  - Los quintiles se entienden sin fórmulas («el 20 % más pobre tiene X médicos por 10 000 habitantes; el 20 % más rico, Y»).
+  - La renta por unidad de consumo tiene en cuenta el tamaño del hogar, así que compara mejor el nivel de vida que la renta por persona o por hogar. La mediana se ve menos afectada que la media por unas pocas rentas muy altas dentro de la sección.
+  - Por sección porque es la unidad del dato: el barrio exigiría promediar medianas.
+  - Medidas basadas en el orden de la renta, no en su valor: el INE recorta las rentas más altas y agrupa las medianas en tramos (`datos.md`), así que una correlación lineal o una regresión sobre el valor estarían distorsionadas en la cola alta.
+  - Sin p-valores porque el acceso y la renta están autocorrelacionados en el espacio, y el error típico habitual sería demasiado optimista (pregunta abierta 11).
+- **Alternativas descartadas por ahora:**
+  - Solo la correlación entre acceso y renta: no se interpreta como reparto entre ricos y pobres y pesa igual cada sección, tenga la población que tenga.
+  - Regresión espacial del acceso sobre la renta: más potente, pero añade un modelo con sus propios supuestos; queda como extensión.
+  - Índice de concentración corregido (Erreygers o Wagstaff): pensados para variables acotadas, como una proporción; el acceso no tiene máximo natural.
+

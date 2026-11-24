@@ -3,8 +3,8 @@
     uv run python -m city_resources.pipeline madrid
 
 Steps: download raw data -> normalize -> walking network -> distance matrix
-(census sections x facilities) -> 2SFCA by section -> aggregation by zone
--> Gini -> GeoParquet (data/processed/<city>/) and
+(census sections x facilities) -> 3SFCA/2SFCA and official assignment by section
+-> aggregation by zone -> Gini, Moran's I, income relation -> GeoParquet (data/processed/<city>/) and
 GeoJSON for the frontend (frontend/public/data/<city>/).
 
 Every step reuses cached results, so re-running is cheap. Delete the
@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+from scipy.stats import spearmanr
 
 from city_resources import network, paths
 from city_resources.cities import load_city
@@ -37,7 +38,12 @@ from city_resources.models.autocorrelation import (
     moran,
     row_standardize,
 )
-from city_resources.models.inequality import weighted_gini
+from city_resources.models.inequality import (
+    concentration_index,
+    quantile_groups,
+    quantile_means,
+    weighted_gini,
+)
 from city_resources.models.validation import compare_with_reference, nearest_allocation
 from city_resources.sources import get_adapter
 from city_resources.spatial_weights import queen_contiguity
@@ -57,6 +63,10 @@ METHODS = {"3sfca": three_step_fca, "2sfca": two_step_fca}
 DEFAULT_METHOD = "3sfca"
 # Accessibility is reported as capacity units (doctors, D17) per 10,000 inhabitants.
 PER_POPULATION = 10_000
+# Income relation (section 2.3, D22): income quantile groups, and the distance
+# columns compared across them besides the accessibility indicators.
+INCOME_GROUPS = 5
+INCOME_DISTANCES = ("nearest_centre_m", "extra_distance_m")
 # Fixed seed so the permutation p-values are reproducible (D16).
 AUTOCORRELATION_SEED = 2026
 
@@ -98,6 +108,11 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     distances = _distances(city, zones, sections, centres, raw, processed, refresh=refresh)
     by_section = _section_accessibility(sections, centres, distances)
     _official_accessibility(by_section, centres, distances, health_zones, health_zone_links)
+    income_relation = None
+    if hasattr(adapter, "load_section_income"):
+        income, income_year = adapter.load_section_income(city, raw, sections)
+        by_section = by_section.merge(income, on="section_id", how="left", validate="one_to_one")
+        income_relation = _income_relation(by_section, list(income.columns[1:]), income_year)
     by_zone = _zone_accessibility(zones, by_section)
     validation = _validation(sections, centres, distances)
     moran_by_level = {
@@ -109,6 +124,7 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
 
     summary = _summary(city.name, by_zone, by_section, centres, moran_by_level)
     summary["validation"] = validation
+    summary["income"] = income_relation
     _export_web(by_zone, by_section, centres, summary, web)
     default = summary["default"]
     log.info(
@@ -275,6 +291,49 @@ def _official_accessibility(
     in_group = centre_group[np.newaxis, :] == group[:, np.newaxis]  # (n, m)
     sections["assigned_centre_m"] = np.where(in_group, d, np.inf).min(axis=1)
     sections["extra_distance_m"] = sections["assigned_centre_m"] - d.min(axis=1)
+
+
+def _income_relation(by_section: gpd.GeoDataFrame, measures: list[str], year: int) -> dict:
+    """Accessibility and distances by income of the section (section 2.3, D22).
+
+    For each income measure (the first is the main one): the concentration
+    index, the Spearman correlation and the mean by income quintile of every
+    indicator, plus the concentration index and quintile means of the distance
+    columns. By census section only.
+    """
+    population = by_section["population"]
+
+    def describe(values: pd.Series, income: pd.Series, digits: int) -> dict:
+        means = quantile_means(values, income, population, INCOME_GROUPS)
+        return {
+            "concentration": round(concentration_index(values, income, population), 4),
+            "quantile_means": [round(float(v), digits) for v in means],
+        }
+
+    result: dict = {"year": year, "main": measures[0], "groups": INCOME_GROUPS, "measures": {}}
+    for measure in measures:
+        income = by_section[measure]
+        indicators = {}
+        for column in _indicators(by_section):
+            indicators[column] = describe(by_section[column], income, 3)
+            indicators[column]["spearman"] = round(
+                float(spearmanr(by_section[column], income).statistic), 4
+            )
+        result["measures"][measure] = {
+            "quantile_income": [
+                round(float(v)) for v in quantile_means(income, income, population, INCOME_GROUPS)
+            ],
+            "quantile_population": np.bincount(
+                quantile_groups(income, population, INCOME_GROUPS),
+                weights=population,
+                minlength=INCOME_GROUPS,
+            )
+            .astype(int)
+            .tolist(),
+            "indicators": indicators,
+            "distances": {c: describe(by_section[c], income, 1) for c in INCOME_DISTANCES},
+        }
+    return result
 
 
 def _zone_accessibility(zones, by_section: gpd.GeoDataFrame) -> gpd.GeoDataFrame:

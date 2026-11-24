@@ -218,9 +218,42 @@ Las zonas con $p > \alpha$ quedan como no significativas. Con miles de contraste
 
 El resultado principal sigue siendo el I sobre $A_i$. Si el I sobre $\log(1 + A_i)$ tiene el mismo signo y una magnitud parecida, la conclusión es robusta; si no, hay que explicar la discrepancia. LISA se calcula solo sobre $A_i$.
 
-### 2.3 Relación con la renta
+### 2.3 Relación con la renta ([D22](decisiones.md#d22))
 
-Correlación (y, posiblemente, regresión espacial) entre $A_i$ y la renta media de la zona $i$.
+El Gini dice *cuánto* varía el acceso, pero no *si* el peor acceso les toca a los que tienen menos renta. Para responderlo se ordena a la población por la renta de su sección y se mira cómo se reparte el acceso a lo largo de esa ordenación.
+
+**Datos.** $Y_i$ es la renta de la sección $i$ según el Atlas de Distribución de Renta de los Hogares del INE. La medida principal es la **mediana de la renta por unidad de consumo**, y como comprobación de robustez se repite todo con la **renta neta media por persona** (`datos.md`). Todas las personas de una sección reciben la renta de su sección: es una medida *ecológica*, y no dice nada de la relación entre renta y acceso dentro de una sección. El INE recorta las rentas más altas (todas las secciones por encima de un umbral comparten el mismo valor) y publica las medianas en tramos de 350 €: por eso las medidas de esta sección usan solo el **orden** de la renta, no su valor, y tratan los empates explícitamente.
+
+**Rango fraccionario.** Se ordenan las secciones por $Y_i$ de menor a mayor. El rango fraccionario de la sección $i$ es la posición media de sus habitantes en esa ordenación, como fracción de la población total:
+
+$$R_i = \frac{1}{P}\left( \sum_{k:\, Y_k < Y_i} P_k + \frac{1}{2} \sum_{k:\, Y_k = Y_i} P_k \right)$$
+
+Va de 0 (los más pobres) a 1 (los más ricos). Las secciones con la misma renta comparten rango. Con pesos de población, su media es exactamente $\sum_i P_i R_i / P = 1/2$.
+
+**Índice de concentración** (Wagstaff, van Doorslaer y Paci, 1991; O'Donnell y otros, 2008):
+
+$$C = \frac{2}{P \, \bar{A}} \sum_i P_i \, (A_i - \bar{A}) \left(R_i - \tfrac{1}{2}\right), \qquad \bar{A} = \frac{\sum_i P_i A_i}{P}$$
+
+Es el doble de la covarianza ponderada entre el acceso y el rango de renta, dividida por el acceso medio. Va de $-1$ a $1$:
+- $C > 0$: el acceso se concentra en la población con más renta.
+- $C < 0$: se concentra en la población con menos renta.
+- $C = 0$: el acceso no depende de la renta (aunque pueda ser muy desigual: el Gini lo mide aparte).
+
+Se interpreta con la **curva de concentración**: el eje horizontal es la proporción acumulada de población ordenada por renta, y el vertical, la proporción acumulada de acceso ($\sum P_i A_i$). $C$ es el doble del área entre la diagonal y la curva, positiva si la curva queda por debajo de la diagonal. Es como la curva de Lorenz del Gini, pero ordenando por renta en lugar de por acceso; por eso $|C| \le G$.
+
+Si $\bar{A} = 0$, $C$ no está definido.
+
+**Acceso por quintiles de renta.** Para una lectura directa, la sección $i$ se asigna al quintil $q = \lceil 5 R_i \rceil$ y se calcula el acceso medio de cada quintil:
+
+$$\bar{A}_q = \frac{\sum_{i \in q} P_i A_i}{\sum_{i \in q} P_i}, \qquad q = 1, \dots, 5$$
+
+El cociente $\bar{A}_1 / \bar{A}_5$ compara el 20 % con menos renta con el 20 % con más: si es menor que 1, el quintil más pobre tiene peor acceso. Como las secciones no se parten, cada quintil tiene aproximadamente, no exactamente, el 20 % de la población. Lo mismo se calcula para la distancia al centro más cercano y la distancia de más al centro asignado (sección 1.8).
+
+**Correlación de rangos** (Spearman) entre $A_i$ y $Y_i$, sin ponderar, como medida descriptiva.
+
+**Qué se calcula.** Para todos los indicadores de acceso (los dos modelos con sus umbrales y decaimientos, y el oficial), con las dos medidas de renta, solo por sección: la renta es un dato de sección y agregarla a barrio exigiría promediar medianas.
+
+**Sin contraste de significación, por ahora.** Las fórmulas habituales del error típico de $C$ suponen observaciones independientes, y aquí tanto el acceso como la renta tienen una fuerte autocorrelación espacial (sección 2.2), así que darían una precisión falsa. Se presentan como descriptivos; la inferencia espacial queda como pregunta abierta 11. Una regresión espacial del acceso sobre la renta es una posible extensión.
 
 ### 2.4 Acceso por grupos de población (siguiente paso)
 
@@ -276,6 +309,29 @@ Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gin
 ## Hallazgos del prototipo (centros de salud, Madrid)
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
+
+### Acceso según la renta (2026-11-24, [D22](decisiones.md#d22))
+
+Sección 2.3, con la renta del Atlas del INE de 2024 y el padrón de 2026, por sección censal. Quintiles de población ordenada por la mediana de la renta por unidad de consumo (renta media de cada quintil: 15 540, 19 100, 24 110, 31 162 y 41 598 €).
+
+| Médicos por 10 000 hab. | 1.º (menos renta) | 2.º | 3.º | 4.º | 5.º (más renta) | 1.º / 5.º | $C$ |
+|---|---|---|---|---|---|---|---|
+| 3SFCA gaussiano, 1500 m | 6,95 | 7,26 | 7,14 | 6,58 | 5,53 | 1,26 | −0,044 |
+| 2SFCA gaussiano, 1500 m | 7,31 | 7,36 | 7,14 | 6,58 | 5,05 | 1,45 | −0,065 |
+| Asignación oficial | 7,03 | 7,02 | 6,75 | 6,58 | 6,07 | 1,16 | −0,029 |
+| Distancia al centro más cercano (m) | 715 | 798 | 795 | 866 | 1053 | | +0,077 |
+| Distancia de más al centro asignado (m) | 63 | 93 | 96 | 104 | 130 | | +0,126 |
+
+- **El acceso a la atención primaria pública no es peor para la población con menos renta; es algo mejor.** El índice de concentración es negativo en los 13 indicadores (de −0,029 a −0,066) y con las dos medidas de renta (con la renta neta media por persona, −0,041 para el 3SFCA). El quinto con menos renta tiene entre un 16 % (oficial) y un 45 % (2SFCA) más médicos por habitante a su alcance que el quinto con más (26 % con el 3SFCA). La correlación de rangos con la renta es negativa en todos los casos (de −0,09 a −0,34).
+- **El efecto es pequeño frente a la desigualdad total.** $|C| \approx 0{,}04$ frente a un Gini de 0,28: la renta explica una parte pequeña de las diferencias de acceso, que son sobre todo geográficas.
+- **No es una línea recta.** Con el 3SFCA, el máximo está en los quintiles 2.º y 3.º; la caída fuerte es en el 5.º.
+- **El quinto más rico vive más lejos de su centro y más disperso.** Su distancia media al más cercano es un 47 % mayor (1053 m frente a 715 m) y su densidad ponderada, la mitad (21 500 frente a 44 300 hab./km²). Con 1500 m a pie, 114 000 personas del 5.º quintil no tienen ningún centro a su alcance, frente a 21 000 del 1.º. También le toca más a menudo un centro asignado que no es el más cercano (el 10 % recorre más de 500 m de más, frente al 2,9 % del 1.º). Coincide con lo visto en Salamanca (bolsa bajo-bajo con el 3SFCA).
+- **Interpretación, con cautela.** Dos explicaciones posibles, que estos datos no distinguen:
+  - la red pública se ha planificado con más densidad donde vive más población de rentas bajas y medias, y donde más se usa;
+  - la población con más renta usa más la sanidad privada (mutualidades y seguros), así que su demanda real de la pública es menor que la que supone el modelo, que cuenta a todos los empadronados.
+
+  En el segundo caso, el menor acceso medido en los barrios ricos sería en parte un artefacto. Separar las dos explicaciones necesitaría datos de aseguramiento privado por zona, que no tenemos.
+- **Cautelas de los datos.** La relación es ecológica (renta de la sección, no de cada persona), sin contraste de significación (pregunta abierta 11), y el INE recorta las rentas más altas: unas 100 secciones (154 000 personas, sobre todo en Chamartín, Salamanca, Chamberí y Moncloa-Aravaca) comparten el valor máximo. Como solo se usa el orden y todas caen en el 5.º quintil, el recorte no cambia los quintiles y apenas afecta a $C$.
 
 ### Acceso según la asignación oficial (2026-11-24, [D21](decisiones.md#d21))
 
@@ -413,6 +469,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
    Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
 9. **Valores atípicos en el I de Moran** (en parte resuelta: [D18](decisiones.md#d18)). El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal. *Con la capacidad real ([D17](decisiones.md#d17)) el atípico de El Pardo desaparece y ninguna zona pesa más del 6,6 %, así que la pregunta pierde urgencia. El análisis de robustez sobre $\log(1 + A_i)$ y la influencia máxima ya se calculan (sección 2.2); quedan los rangos y decidir qué se presenta en la memoria.*
 10. ~~**Variante del 2SFCA con competencia entre centros.**~~ *Resuelta: [D20](decisiones.md#d20), sección 1.7.* La validación ([D19](decisiones.md#d19)) muestra que el 2SFCA clásico no reparte la demanda como la realidad, y que repartirla entre los centros alcanzables (3SFCA, o 2SFCA con modelo de Huff) se acerca mucho más. Se decidió pasar al 3SFCA como indicador principal, manteniendo el 2SFCA calculado al lado.
+11. **Inferencia con autocorrelación espacial** (sección 2.3). El índice de concentración y la correlación con la renta se presentan sin contraste de significación, porque el acceso y la renta están autocorrelacionados espacialmente y el error típico habitual sería demasiado optimista. Opciones: bootstrap por bloques espaciales (por ejemplo, remuestreando barrios enteros), permutaciones que conserven la autocorrelación, o una regresión espacial (modelo de error espacial) del acceso sobre la renta.
 
 ---
 
@@ -426,5 +483,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 - Luo, J. (2014). Integrating the Huff model and floating catchment area methods to analyze spatial access to healthcare services. *Transactions in GIS*.
 - Luo, W. y Qi, Y. (2009). An enhanced two-step floating catchment area (E2SFCA) method for measuring spatial accessibility to primary care physicians. *Health & Place*.
 - Moran, P. A. P. (1950). Notes on continuous stochastic phenomena. *Biometrika*.
+- O'Donnell, O., van Doorslaer, E., Wagstaff, A. y Lindelow, M. (2008). *Analyzing Health Equity Using Household Survey Data*. Banco Mundial (capítulo 8: el índice de concentración).
 - ReVelle, C. y Swain, R. (1970). Central facilities location. *Geographical Analysis*.
+- Wagstaff, A., van Doorslaer, E. y Paci, P. (1991). On the measurement of horizontal inequity in the delivery of health care. *Journal of Health Economics*.
 - Wan, N., Zou, B. y Sternberg, T. (2012). A three-step floating catchment area method for analyzing spatial access to health services. *International Journal of Geographical Information Science*.

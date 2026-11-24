@@ -8,6 +8,9 @@ Common schema (all geometries in the city's metric CRS):
 - sections (demand units, e.g. census sections; each inside one zone):
   section_id, zone_id, population, population_date, geometry (polygons)
 - facilities: facility_id, name, kind, capacity, geometry (points)
+- section income (optional, `load_section_income`): section_id,
+  income_median_equivalised (main measure), income_net_mean_per_person, plus
+  the reference year
 
 A city without finer demand units can return its zones as sections, with
 section_id equal to zone_id.

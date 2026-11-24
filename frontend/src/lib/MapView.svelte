@@ -125,7 +125,10 @@
               ? ''
               : `<br>${isSection ? 'Centro asignado' : 'Distancia media al centro asignado'}: ${formatInteger.format(p.assigned_centre_m)} m` +
                 (p.extra_distance_m && p.extra_distance_m > 0 ? ` (${formatInteger.format(p.extra_distance_m)} m más)` : '')) +
-            `<br>Agrupación LISA: ${CLUSTER_LABELS[p[`lisa_${indicator}` as `lisa_${string}`]] ?? '—'}`,
+            `<br>Agrupación LISA: ${CLUSTER_LABELS[p[`lisa_${indicator}` as `lisa_${string}`]] ?? '—'}` +
+            ('income_median_equivalised' in p && p.income_median_equivalised != null
+              ? `<br>Renta mediana por unidad de consumo: ${formatInteger.format(p.income_median_equivalised)} €`
+              : ''),
         )
         .addTo(m)
     })

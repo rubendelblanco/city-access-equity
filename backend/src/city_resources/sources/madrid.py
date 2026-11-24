@@ -16,8 +16,17 @@ import pandas as pd
 import pdfplumber
 
 from city_resources.cities import CityConfig
+from city_resources.sources import ine
 from city_resources.sources.download import download
 
+# INE code of the municipality, used to pick it out of province-wide INE tables.
+INE_MUNICIPALITY_CODE = "28079"
+# Income per census section (INE ADRH, D22): output column -> INE indicator.
+# The first one is the main measure, the second a robustness check.
+SECTION_INCOME_MEASURES = {
+    "income_median_equivalised": "Mediana de la renta por unidad de consumo",
+    "income_net_mean_per_person": "Renta neta media por persona",
+}
 HEALTH_CENTRE_TYPE = "/contenido/entidadesYorganismos/CentrosAtencionMedica/CentrosSalud"
 # Staffing template (SERMAS): marker of the per-centre table and its columns.
 STAFFING_TABLE_MARKER = "PLAZAS ESTATUTARIAS EN CENTRO DE SALUD"
@@ -248,6 +257,26 @@ def _load_section_population(path: Path) -> pd.DataFrame:
             "population_date": str(dates[0]),
         }
     )
+
+
+def load_section_income(
+    city: CityConfig, raw_dir: Path, sections: gpd.GeoDataFrame
+) -> tuple[pd.DataFrame, int]:
+    """Income per census section (INE income atlas, D22) and its reference year.
+
+    Columns: section_id plus one column per measure in SECTION_INCOME_MEASURES
+    (euros per year). Uses the latest year with data for every section.
+    """
+    # The INE code is district + section, zero-padded ("01001"); ours is not ("1001").
+    codes = sections["section_id"].str.zfill(5)
+    income, year = ine.read_household_income_atlas(
+        raw_dir / city.sources["section_income"].file,
+        INE_MUNICIPALITY_CODE,
+        codes,
+        SECTION_INCOME_MEASURES,
+    )
+    income.insert(0, "section_id", sections["section_id"].to_numpy())
+    return income.drop(columns="section_code"), year
 
 
 def load_health_centres(city: CityConfig, raw_dir: Path) -> gpd.GeoDataFrame:

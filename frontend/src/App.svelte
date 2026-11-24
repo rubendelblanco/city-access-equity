@@ -1,5 +1,6 @@
 <script lang="ts">
   import { indicatorKey, loadCityData, parseIndicator, type CityData, type Decay, type Layer, type Method, type Unit } from './lib/data'
+  import IncomeChart from './lib/IncomeChart.svelte'
   import Legend from './lib/Legend.svelte'
   import LisaLegend from './lib/LisaLegend.svelte'
   import MapView from './lib/MapView.svelte'
@@ -55,6 +56,7 @@
 
   const format = new Intl.NumberFormat('es-ES')
   const formatPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
+  const formatSigned = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3, signDisplay: 'exceptZero' })
 </script>
 
 <main>
@@ -145,6 +147,32 @@
           {s.validation.nearest.spearman.toFixed(2)} asignando cada sección a su centro más cercano
           <small>({s.validation.centres} centros con dato del SERMAS)</small>
         </dd>
+        {#if s.income}
+          {@const income = s.income.measures[s.income.main]}
+          {@const robust = Object.entries(s.income.measures).find(([key]) => key !== s.income?.main)?.[1]}
+          {@const byIncome = income.indicators[indicator]}
+          {@const q = byIncome.quantile_means}
+          <dt>Acceso según la renta de la sección</dt>
+          <dd>
+            Médicos por 10 000 hab. en cada quinto de la población, ordenada de menor a mayor renta
+            <small>(mediana por unidad de consumo, INE {s.income.year})</small>:
+            <IncomeChart means={q} incomes={income.quantile_income} yLabel="Médicos / 10 000 hab." />
+            El 20 % con menos renta tiene {formatPercent.format(Math.abs(q[0] / q[q.length - 1] - 1))}
+            {q[0] >= q[q.length - 1] ? 'más' : 'menos'} acceso que el 20 % con más renta.
+            Índice de concentración: {formatSigned.format(byIncome.concentration)}
+            <small>
+              (negativo: el acceso se concentra en la población con menos renta; positivo, en la de más{robust
+                ? `; con la renta neta media por persona, ${formatSigned.format(robust.indicators[indicator].concentration)}`
+                : ''}).
+            </small>
+            <br />
+            <small>
+              Distancia media al centro más cercano, del quinto con menos renta al de más:
+              {income.distances.nearest_centre_m.quantile_means.map((d) => format.format(Math.round(d))).join(' · ')} m.
+              Sin contraste de significación (pregunta abierta 11).
+            </small>
+          </dd>
+        {/if}
         <dt>Población sin centro a su alcance</dt>
         <dd>
           {format.format(s.zero_access_population[indicator])}

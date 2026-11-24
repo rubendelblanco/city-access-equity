@@ -172,10 +172,25 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **URL exacta del dataset:** pendiente
 
 ### Renta por sección censal
-- **Estado:** candidata
-- **Proveedor:** INE (Atlas de Distribución de Renta de los Hogares)
-- **URL exacta del dataset:** pendiente
-- **Notas:** necesaria para el cruce con la renta (`metodologia.md`, sección 2.3). La población por sección ya se toma del padrón municipal.
+- **Estado:** en uso (relación entre acceso y renta, `metodologia.md` sección 2.3, [D22](decisiones.md#d22))
+- **Qué contiene:** indicadores de renta media y mediana por municipio, distrito y sección censal, de 2015 a 2024: renta neta y bruta media por persona y por hogar, y media y mediana de la renta por unidad de consumo (escala de la OCDE modificada). Proceden de los datos tributarios de la AEAT y las haciendas forales.
+- **Proveedor:** INE, Atlas de Distribución de Renta de los Hogares (ADRH), tabla 31097 «Indicadores de renta media y mediana» de la provincia de Madrid. Hay una tabla por provincia.
+- **URL exacta del dataset:** https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31097.csv
+- **Formato:** CSV separado por `;`, UTF-8 con BOM, en formato largo (municipio, distrito, sección, indicador, periodo, valor). Los valores usan punto de miles («31.340» son 31 340 euros) y «.» o una celda vacía cuando no hay dato. Unos 37 MB.
+- **Licencia:** reutilización libre citando la fuente («Fuente: INE»), según el aviso legal del INE; pendiente de verificar el texto exacto.
+- **Fecha de descarga / versión:** ver el manifest. Se usa el último año con dato para todas las secciones (2024 en la primera descarga).
+- **Granularidad / cobertura:** sección censal; toda la provincia (se filtra el municipio 28079).
+- **Script:** `sources/ine.py` (lectura, válida para cualquier municipio) y `sources/madrid.py` (`load_section_income`).
+- **Qué se usa:** la mediana de la renta por unidad de consumo (principal) y la renta neta media por persona (robustez).
+- **Comprobado:**
+  - El código de sección es municipio (5 cifras) + distrito (2) + sección (3); las cinco últimas cifras coinciden con `COD_SECCIO` del seccionado municipal con ceros a la izquierda.
+  - En 2024 las 2 462 secciones coinciden exactamente con las del padrón y los límites municipales. La tabla trae otras 50 secciones antiguas que ya no existen, sin dato en 2024; en 2022 y 2023 faltan unas 20 de las actuales.
+  - Mismos límites, no solo mismos códigos: comparando la población del ADRH de 2024 (tabla 31105, «Indicadores demográficos») con la del padrón de 2026, la mediana del cociente es 1,02 y solo 12 secciones cambian más de un 50 %, todas creciendo (zonas de nueva construcción).
+- **Problemas conocidos:**
+  - **Rentas altas recortadas:** cada año, las secciones más ricas comparten el mismo valor máximo en todos los indicadores (en 2024, 100 secciones y 154 000 personas con 40 089 € de renta neta media por persona, y 87 con 47 250 € de mediana por unidad de consumo), sobre todo en Chamartín, Salamanca, Chamberí y Moncloa-Aravaca. No se pueden ordenar entre sí. Por eso solo se usan medidas basadas en el orden ([D22](decisiones.md#d22)).
+  - **Medianas en tramos:** la mediana por unidad de consumo viene redondeada a múltiplos de 350 €, con solo 87 valores distintos en las 2 462 secciones, así que hay muchos empates. Los quintiles quedan algo desiguales (entre 647 000 y 740 000 personas); con la renta media por persona, que no está agrupada, salen casi iguales.
+  - Desfase de fechas: renta de 2024 y padrón de 2026.
+  - Es renta declarada (datos fiscales), así que no recoge la economía sumergida.
 
 ### Red viaria peatonal
 - **Estado:** en uso
