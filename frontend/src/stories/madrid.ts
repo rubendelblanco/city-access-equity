@@ -82,7 +82,7 @@ export const story: StoryStep[] = [
       const far = extraDistancePopulation(d, 500)
       return [
         `A ${thousands(far)} madrileños (${percent.format(far / d.summary.population)}) les toca un centro que está más de 500 m más lejos que el que tienen más cerca, por cómo se trazó el límite de su zona.`,
-        'En el mapa, cuántos metros de más recorre cada sección. Pasa sobre todo en Lucero, El Goloso, Marroquina y Valdefuentes: son candidatos a revisar el límite. Pincha en una sección para ver los detalles.',
+        'En el mapa, cuántos metros de más recorre cada sección. Pasa sobre todo en Lucero, El Goloso y Marroquina: son candidatos a revisar el límite. En El Cañaveral, el centro más cercano ni siquiera está en Madrid, sino en Coslada. Pincha en una sección para ver los detalles.',
       ]
     },
     view: { indicator: 'access_official', unit: 'sections', layer: 'extra' },
@@ -105,9 +105,12 @@ export const story: StoryStep[] = [
   },
   {
     title: 'Lo que este mapa no dice',
-    paragraphs: () => [
+    paragraphs: (d) => [
       'Es un modelo: mide lo que hay a mano andando, no las listas de espera ni la calidad de la atención.',
-      'No cuenta los centros de los municipios vecinos, y combina datos de fechas distintas (padrón de 2026, renta de 2024, zonas de salud de 2021).',
+      d.summary.edge
+        ? `Los vecinos del borde también pueden ir a centros de otros municipios, y esos centros atienden a su propia gente: el cálculo incluye los ${d.summary.edge.facilities} centros de salud de alrededor (en blanco en el mapa) y a sus ${decimal.format(d.summary.edge.population / 1e6)} millones de vecinos. Cambia poco: casi todo el límite de Madrid es campo o autovía.`
+        : 'No cuenta los centros de los municipios vecinos.',
+      'Combina datos de fechas distintas: padrón de 2026, renta y población de los municipios vecinos de 2024, zonas de salud de 2021.',
       'Ahora, explora tú: cambia el modelo, la distancia o la unidad en el panel, y pincha en cualquier zona para ver sus datos.',
     ],
     view: { indicator: DEFAULT_INDICATOR, unit: 'zones', layer: 'access' },

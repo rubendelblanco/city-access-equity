@@ -163,6 +163,29 @@ Son los médicos del grupo por habitante del grupo: todas las secciones de un gr
 
 No se valida contra la población asignada, porque la tabla zona–centro se construyó en parte con ese mismo dato ([D21](decisiones.md#d21)).
 
+### 1.9 Efecto borde: oferta y demanda fuera del municipio ([D24](decisiones.md#d24))
+
+Los vecinos de la periferia pueden ir a centros de los municipios de al lado, y esos centros también atienden a la población de su municipio. Si solo se cuenta lo que hay dentro del término municipal, el acceso de las secciones del borde sale artificialmente bajo, porque falta la oferta de al lado. Y la demanda de los centros del borde sale baja también, porque falta la población de al lado. Es el **efecto borde** (pregunta abierta 5).
+
+**Qué hay que incluir.** Sea $\bar{d} = \max d_0$ el mayor umbral calculado (2000 m). Los resultados se dan solo para las secciones del municipio, pero para calcularlos bien hacen falta tres anillos:
+
+- $A_i$, para una sección $i$ del municipio, usa los centros $j$ con $d_{ij} \le \bar{d}$: **oferta** a menos de $\bar{d}$ del municipio.
+- Cada $R_j$ usa la demanda $D_j$, que suma las secciones $k$ con $d_{kj} \le \bar{d}$: **demanda** a menos de $2\bar{d}$ del municipio.
+- En el 3SFCA, el peso de selección $G_{kj}$ de esas secciones reparte su población entre *todos* los centros a su alcance: **oferta** a menos de $3\bar{d}$ del municipio.
+
+Así, se incluyen los centros públicos de atención primaria a menos de $3\bar{d} = 6$ km del límite municipal y las secciones censales cuyo punto de demanda (el mismo que se usa para las distancias, sección 1.4) está a menos de $2\bar{d} = 4$ km. Las bandas se miden en línea recta. Como la distancia a pie nunca es menor que la distancia en línea recta, nada que quede fuera puede estar a menos de $\bar{d}$ andando de algo que importe: las bandas son suficientes, no aproximadas. Las fórmulas de las secciones 1.1 a 1.7 no cambian; solo se amplían los conjuntos de secciones y de centros.
+
+**La red peatonal** tiene que cubrir los caminos de hasta $\bar{d}$ entre esos puntos. Todo punto de un camino de longitud $L \le \bar{d}$ está a menos de $L/2$ de uno de sus extremos, así que basta con la red a menos de $3\bar{d} + \bar{d}/2 = 7$ km del municipio.
+
+**Qué se calcula con la ampliación y qué no:**
+- **Sí:** los índices de acceso de los dos modelos ($A_i$ de las secciones del municipio), la distancia al centro más cercano (que puede estar en otro municipio) y la validación: la demanda $D_j$ de los centros del municipio incluye ahora a la población de fuera, y se compara con la población asignada solo en los centros del municipio, porque la demanda de los centros de fuera queda truncada por la banda.
+- **No:** el indicador oficial (sección 1.8) sigue usando solo las zonas básicas y los centros del municipio. Su distancia de más se mide frente al centro más cercano, esté donde esté: si el más cercano está en otro municipio, ese recorrido de más es real.
+- Todas las medidas de desigualdad (sección 2) se calculan solo con las secciones del municipio.
+
+**Conservación.** La propiedad de la sección 1.3 se cumple sobre el conjunto ampliado: $\sum_k P_k A_k = \sum_j S_j$, con $k$ y $j$ en todo el conjunto. Sumada solo sobre el municipio da menos que la plantilla del municipio, porque parte de su oferta la usan vecinos de fuera, y parte de la oferta de fuera la usan los de dentro.
+
+**Datos de fuera.** Los centros salen del registro de centros sanitarios de la Comunidad de Madrid (ubicación) y de la plantilla del SERMAS (médicos); las secciones y su población, del INE (`datos.md`). La población de fuera es de 2024, y la del municipio, del padrón de 2026.
+
 ---
 
 ## 2. Desigualdad
@@ -321,6 +344,24 @@ Optimizar directamente un objetivo de **equidad** (por ejemplo, minimizar el Gin
 ## Hallazgos del prototipo (centros de salud, Madrid)
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
+
+### Efecto borde (2026-11-24, [D24](decisiones.md#d24))
+
+Sección 1.9. Entran 63 centros de fuera (1155 médicos) y 815 secciones de fuera (1 312 481 habitantes en 2024) de 20 municipios. Para separar el efecto borde del cambio de red, porque la red de 7 km es una descarga de OpenStreetMap más reciente, se compara con el cálculo solo del municipio sobre la misma red nueva.
+
+| 3SFCA gaussiano 1500 m | Sin efecto borde | Con efecto borde |
+|---|---|---|
+| Gini por sección | 0,281 | 0,281 |
+| Población sin acceso | 266 982 | 264 484 |
+| Spearman de la validación (128 centros) | 0,578 | 0,579 |
+| Población cuyo centro más cercano está fuera del municipio | — | 118 871 (75 secciones) |
+| Población con más de 500 m de más hasta su centro asignado | 223 503 | 258 610 |
+
+- **En Madrid el efecto borde es pequeño.** Solo cambian dos barrios más de un 5 %: Cuatro Vientos (de 3,82 a 4,65; una sección de 2498 personas pasa de no tener acceso a tener el C.S. Marie Curie de Leganés a 1,3 km) y Campamento (de 6,96 a 6,56, porque sus centros también atienden ahora a vecinos de Pozuelo). Con el umbral binario de 2000 m se suman El Cañaveral (+1,65), Buenavista (+0,20) y Aravaca (−0,38), y la población sin acceso baja de 177 557 a 167 727.
+- **Por qué es pequeño.** Casi todo el límite del municipio es suelo sin vivienda (Casa de Campo, El Pardo, Monte de Valdelatas, el Jarama, Barajas) o queda detrás de la M-40 y la M-50. Pocas secciones de un lado y centros del otro están a menos de 2 km andando.
+- **Donde sí cambia es la distancia.** Para 119 000 madrileños el centro más cercano está en otro municipio. El caso más claro es **El Cañaveral**: el C.S. El Puerto de Coslada está a 2,9 km, y el centro de Madrid más cercano, que es el asignado, a 5,5 km. Aun así, El Cañaveral sigue sin acceso, porque los dos quedan a más de 2 km. En Butarque, el C.S. Perales del Río (Getafe) está unos 600 m más cerca que el asignado.
+- **Los demás hallazgos no cambian.** El resto de cifras de este apartado se calcularon sin efecto borde. Varían como mucho en la segunda cifra decimal, salvo la distancia media de los niños al centro más cercano: baja de 994 a 945 m por El Cañaveral.
+- **La versión de OpenStreetMap también cuenta.** Entre la red del 19 de noviembre y la del 24, algunas secciones del centro cambian hasta 0,8 médicos por 10 000 habitantes (Cuatro Caminos, Castillejos, El Viso), aunque el Gini y la población sin acceso no se mueven. Es una fuente de variación del mismo orden que el efecto borde en las secciones afectadas. Conviene fijar la versión de la red en los resultados finales.
 
 ### Acceso por edad (2026-11-24, [D23](decisiones.md#d23))
 
@@ -488,7 +529,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 2. ~~**Capacidad $S_j$:** ¿hay datos de profesionales o consultas por centro, o se toma $S_j = 1$?~~ **Resuelta:** plazas de medicina de familia y pediatría de la plantilla orgánica (sección 1.5 y [D17](decisiones.md#d17)).
 3. **Umbral $d_0$:** ¿qué distancia o tiempo (a pie o en transporte público)? Habrá que justificarlo con bibliografía o normativa y hacer un análisis de sensibilidad. *En parte resuelta: el análisis de sensibilidad (1000, 1500 y 2000 m, binario y gaussiano) ya se calcula ([D14](decisiones.md#d14)), y la validación ([D19](decisiones.md#d19)) da un criterio empírico para elegir. Falta justificar el umbral con bibliografía o normativa y decidir si se mide en tiempo de transporte público.*
 4. ~~**Punto representativo de la zona:** ¿centroide geométrico o ponderado por población?~~ **Resuelta:** demanda en secciones censales y agregación a barrio (sección 1.4 y [D15](decisiones.md#d15)).
-5. **Efecto borde:** los residentes de la periferia pueden usar recursos de municipios vecinos. ¿Se incluyen los recursos cercanos fuera del término municipal?
+5. ~~**Efecto borde:** los residentes de la periferia pueden usar recursos de municipios vecinos. ¿Se incluyen los recursos cercanos fuera del término municipal?~~ *Resuelta: [D24](decisiones.md#d24), sección 1.9.*
 6. **Demanda ponderada:** ¿población total o ponderada por edad según el tipo de recurso?
 7. **Candidatos para la optimización:** ¿solares municipales reales, una rejilla regular o los centroides de las zonas?
 8. **Hospitales como recurso aparte.** El prototipo solo incluye atención primaria. Los hospitales se tratarían como un recurso distinto, nunca mezclado con los centros de salud, porque cambian todos los parámetros del modelo:

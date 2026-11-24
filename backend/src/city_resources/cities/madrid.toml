@@ -57,3 +57,22 @@ file = "health_zones.zip"
 # mediana" by census section, province of Madrid (table 31097), all years (D22).
 url = "https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31097.csv"
 file = "section_income.csv"
+
+[sources.health_registry]
+# Comunidad de Madrid, "Centros, servicios y establecimientos sanitarios": regional
+# registry with the location of the public health centres outside the city (D24).
+# Which staffing template row each one is: see madrid_neighbour_centres.csv.
+url = "https://datos.comunidad.madrid/dataset/d8a0a444-adf5-4c04-8999-0eac3de52cb7/resource/2948b4da-8b39-42b7-b667-779a5284f39d/download/centros_servicios_establecimientos_sanitarios.csv"
+file = "health_registry.csv"
+
+[sources.census_sections_ine]
+# INE, census section boundaries of Spain at 1 January 2024 (D24). The year must
+# match the population of section_demographics.
+url = "https://www.ine.es/prodyser/cartografia/seccionado_2024.zip"
+file = "census_sections_ine.zip"
+
+[sources.section_demographics]
+# INE, Atlas de Distribución de Renta de los Hogares: "Indicadores demográficos" by
+# census section, province of Madrid (table 31105). Population outside the city (D24).
+url = "https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31105.csv"
+file = "section_demographics.csv"

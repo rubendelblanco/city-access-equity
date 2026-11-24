@@ -1,0 +1,68 @@
+registry_id,municipality,address,staffing_name,evidence,confidence,note
+CS13267,Alcobendas,BULEV de Salvador Allende 22,C.S. ARROYO DE LA VEGA,osm,medium,Health zone 'La Moraleja' has another name; OSM 'Centro de Salud Arroyo de la Vega'
+CS13268,Alcobendas,CALLE Dolores Ibárruri 4,C.S. VALDELASFUENTES,zone+osm,high,
+CS6874,Alcobendas,PASEO de la Chopera 100,C.S. MARQUES DE LA VALDAVIA,zone+osm,high,
+CS7381,Alcobendas,PASEO de la Chopera 48,C.S. LA CHOPERA,osm,medium,"Health zone 'Alcobendas - Chopera' has another name; OSM 'Centro de Salud ""La Chopera""'"
+CS8139,Alcobendas,CALLE de Blas de Otero 13,,excluded,low,"Second registry point in zone Marques de la Valdavia, whose centre is CS6874 (zone and OSM); no other Alcobendas name left in the template"
+CS8841,Alcobendas,AVDA de España 50,C.S. MIRAFLORES,zone,medium,No OSM centre within 200 m
+CS19929,Alcorcón,CALLE Berlín 8,C.S. PARQUE OESTE,zone,medium,No OSM centre within 200 m
+CS7508,Alcorcón,CALLE de Don Benito 2,C.S. MIGUEL SERVET,zone+osm,high,
+CS9335,Alcorcón,AVDA de la Libertad 2,C.S. PEDRO LAIN ENTRALGO,zone+osm,high,"Zone 'Doctor Lain Entralgo', OSM 'Dr. Pedro Lain Entralgo'"
+CS9516,Alcorcón,CALLE Carballino 25,C.S. LOS CASTILLOS,zone+osm,high,
+CS9535,Alcorcón,CALLE de los Escolares 1,C.S. GREGORIO MARAÑON,zone+osm,high,
+CS9552,Alcorcón,CALLE de la Jabonería 67,C.S. RAMON Y CAJAL,zone+osm,high,
+CS9558,Alcorcón,CALLE de las Palmeras 3,C.S. LA RIVOTA,osm,medium,Health zone 'La Ribota' has another name; OSM 'Centro de Salud la Rivota'
+CS9575,Alcorcón,PLAZA las Fraguas 8,C.S. DOCTOR TRUETA,zone+osm,high,
+CS12162,Boadilla del Monte,CALLE de Secundino Zuazo 6,,excluded,high,"Annex of Condes de Barcelona: Boadilla zone has 56,734 inhabitants against 63,239 assigned to Condes de Barcelona"
+CS7465,Boadilla del Monte,CALLE de Ronda 10,C.S. CONDES DE BARCELONA,osm,medium,Health zone 'Boadilla del Monte' has another name; OSM 'Centro de Salud Condes de Barcelona'
+CS5244,Coslada,AVDA de los Príncipes de España 30,C.S. VALLEAGUADO,zone+osm,high,
+CS5245,Coslada,AVDA de Madrid 11,C.S. CIUDAD SAN PABLO,zone+osm,high,
+CS8645,Coslada,CALLE Alameda 1,C.S. DOCTOR TAMAMES,zone+osm,high,
+CS8895,Coslada,AVDA de España 130,C.S. JAIME VERA - COSLADA,zone+osm,high,"Zone 'Coslada - Jaime Vera', OSM 'Jaime Vera'"
+CS9523,Coslada,CALLE Océano Pacífico 3,C.S. EL PUERTO,osm,medium,Health zone 'Barrio del Puerto' has another name; OSM 'Centro de Salud El Puerto'
+CS0173,Getafe,CALLE Huelva S/N,C.S. SANCHEZ MORATE,zone+osm,high,
+CS0174,Getafe,AVDA DE JUAN DE LA CIERVA S/N,C.S. JUAN DE LA CIERVA,zone+osm,high,
+CS0175,Getafe,AVDA del Parque S/N,C.S. EL BERCIAL,zone+osm,high,
+CS0526,Getafe,AVDA de Juan Carlos I 1,C.S. SECTOR 3,zone+osm,high,Zone and OSM name 'Sector III'; the template writes the numeral as 3
+CS0528,Getafe,AVDA de los Reyes Católicos 37,C.S. EL GRECO,zone+osm,high,
+CS12062,Getafe,CALLE de Magallanes 6,C.S. LAS MARGARITAS,zone+osm,high,
+CS2479,Getafe,CALLE Palestina S/N,C.S. LAS CIUDADES,zone+osm,high,
+CS6322,Getafe,AVDA Rigoberta Menchú 2,C.S. GETAFE NORTE,zone+osm,high,
+CS8426,Getafe,CALLE Juan de Mairena S/N,C.S. PERALES DEL RIO,zone,medium,OSM name 'Centro de Salud Perales de Río' differs
+CS13363,Leganés,AVDA de los Pinos 30,C.S. HUERTA DE LOS FRAILES,zone+osm,high,
+CS13707,Leganés,CALLE María Ángeles López Gómez 2,C.S. MARIA ANGELES LOPEZ GOMEZ,address,high,The street is named after the centre
+CS9144,Leganés,CALLE Jesús Miguel Haddad Blanco 2,C.S. MARIA JESUS HEREZA,zone+osm,high,
+CS9145,Leganés,PLAZA Comunidad de Madrid S/N,C.S. DOCTOR MENDIGUCHIA CARRICHE,osm,medium,Health zone 'Mendiguchía Carriche' has another name; OSM 'Centro de Salud Doctor Mendiguchia Carriche'
+CS9240,Leganés,CALLE Isabel la Católica 1,C.S. SANTA ISABEL,elimination,low,"Only unclaimed template name in the south area that fits Leganes; zone Pizarro has 16,801 inhabitants against 34,957 assigned"
+CS9361,Leganés,AVDA Europa 1,C.S. JAIME VERA - LEGANES,osm+population,high,"OSM 'Jaime Vera' in Leganes; zone Europa has 18,906 inhabitants against 19,011 assigned"
+CS9363,Leganés,AVDA de Portugal 2,C.S. MARIA MONTESSORI,zone+osm,high,
+CS9664,Leganés,AVDA de Carmen Martín Gaite 16,C.S. LEGANES NORTE,zone+osm,high,
+CS9878,Leganés,CALLE San Bernardo 13,C.S. MARIE CURIE,zone+osm,high,
+CS1989,Majadahonda,AVDA España 7,C.S. CERRO DEL AIRE,osm,medium,Health zone 'Majadahonda' has another name; OSM 'Centro de Salud Cerro del Aire'
+CS8428,Majadahonda,CALLE Enrique Granados 2,C.S. VALLE DE LA OLIVA,zone,medium,No OSM centre within 200 m
+CS8626,Mejorada del Campo,CALLE de la Ciudad de París 22,C.S. MEJORADA DEL CAMPO,zone+osm,high,
+CS9158,Móstoles,CALLE de Severo Ochoa 4,C.S. LA PRINCESA,zone+osm,high,
+CS9634,Móstoles,CALLE Barcelona 31,C.S. BARCELONA,zone+osm,high,
+CS8610,Paracuellos de Jarama,CALLE del Chorrillo Alta 26,C.S. PARACUELLOS DEL JARAMA,zone,medium,OSM name 'Centro de Salud de Paracuellos de Jarama' differs
+CS2927,Pozuelo de Alarcón,CALLE San Juan de la Cruz 4,C.S. SAN JUAN DE LA CRUZ,zone+osm,high,
+CS7202,Pozuelo de Alarcón,CALLE Emisora 5,C.S. POZUELO - ESTACION,zone+osm,high,
+CS8411,Pozuelo de Alarcón,CALLE Plasencia S/N,C.S. SOMOSAGUAS,osm,medium,Health zone 'Pozuelo - Somosaguas' has another name; OSM 'Centro de Salud Somosaguas'
+CS0552,Rivas-Vaciamadrid,CALLE PARQUE DE ASTURIAS S/N,C.S. LA PAZ,osm,medium,Health zone 'Rivas - La Paz' has another name; OSM 'Centro de Salud La Paz'
+CS5243,Rivas-Vaciamadrid,CALLE de las Acacias 120,C.S. SANTA MONICA,osm,medium,Health zone 'Rivas - Santa Mónica' has another name; OSM 'Centro de Salud Santa Mónica'
+CS0177,"Rozas de Madrid, Las",CALLE Principado de Asturias 30,C.S. LAS ROZAS,zone,medium,No OSM centre within 200 m
+CS9841,"Rozas de Madrid, Las",CALLE Aristóteles 7,C.S. MONTERROZAS,zone,medium,OSM name 'Centro de Salud Monte Rozas' differs
+CS1351,San Fernando de Henares,PLAZA Ondarreta 1,C.S. SAN FERNANDO,zone,medium,OSM name 'Centro Médico San Fernando II' differs
+CS5246,San Fernando de Henares,CALLE Córdoba S/N,C.S. LOS ALPERCHINES,zone,medium,OSM name 'Centro de salud San Fernando I' differs
+CS1178,San Sebastián de los Reyes,CALLE Federico García Lorca 3,C.S. ROSA LUXEMBURGO,zone,medium,No OSM centre within 200 m
+CS7380,San Sebastián de los Reyes,CALLE del Real 91,C.S. V CENTENARIO,zone+osm,high,
+CS8696,San Sebastián de los Reyes,AVDA de España 20,C.S. REYES CATOLICOS,zone+osm,high,
+CS8736,San Sebastián de los Reyes,AVDA de Aragón 6,,excluded,low,"No own row in the template: probably a new centre counted under Rosa Luxemburgo (zones Dehesa Vieja + Rosa Luxemburgo 53,888 against 38,981 assigned)"
+CS10284,Torrejón de Ardoz,CALLE Joaquín Blume ESQUINA A,C.S. LOS FRESNOS,zone,medium,No OSM centre within 200 m
+CS3430,Torrejón de Ardoz,CALLE Turín 37,C.S. LAS VEREDILLAS,osm,medium,Health zone 'La Veredilla' has another name; OSM 'Centro de Salud Las Veredillas'
+CS6002,Torrejón de Ardoz,AVDA Madrid 39,C.S. JUNCAL,osm,medium,"Health zone 'El Juncal' has another name; OSM 'Centro de Salud ""Juncal""'"
+CS7523,Torrejón de Ardoz,CALLE Puerto de Navacerrada 4,C.S. FRONTERAS,osm,medium,Health zone 'Las Fronteras' has another name; OSM 'Centro de Salud Fronteras'
+CS7525,Torrejón de Ardoz,CALLE Brújula S/N,C.S. BRUJULA,zone+osm,high,
+CS7231,Torrelodones,AVDA de la Dehesa 63,C.S. TORRELODONES,zone+osm,high,
+CS8566,Tres Cantos,SECT Embarcaciones 36,C.S. SECTOR EMBARCACIONES,zone,medium,No OSM centre within 200 m
+CS9007,Tres Cantos,SECT Oficios 12,C.S. TRES CANTOS,elimination,medium,"The other Tres Cantos centre is Sector Embarcaciones; zone Sector Oficios has 19,102 inhabitants against 27,661 assigned"
+CS8854,Velilla de San Antonio,AVDA de la Ilustración 35,,excluded,high,"Velilla de San Antonio, served from Mejorada del Campo: zone has 44,916 inhabitants against 39,325 assigned"

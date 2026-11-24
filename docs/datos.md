@@ -167,6 +167,49 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Fuente complementaria:** Catálogo Nacional de Hospitales (Ministerio de Sanidad), que publica cada año la dependencia funcional (pública o privada) y el número de camas de cada hospital. URL y formato pendientes de verificar; habría que cruzarlo con el fichero municipal por nombre o por coordenadas.
 - **Otras categorías del mismo fichero** que podrían ser recursos aparte: salud mental (26), especialidades (19), prevención (27), drogodependencias (18).
 
+### Registro de centros sanitarios (Comunidad de Madrid)
+- **Estado:** en uso (centros de fuera del municipio, [D24](decisiones.md#d24))
+- **Qué contiene:** los 15 901 centros, servicios y establecimientos sanitarios autorizados en la Comunidad de Madrid, públicos y privados, con su número de registro, tipo, dependencia funcional, oferta asistencial (una fila por oferta), municipio, dirección y coordenadas UTM.
+- **Proveedor:** Comunidad de Madrid, «Centros, servicios y establecimientos sanitarios» (datos.comunidad.madrid: `centros_servicios_establecimientos_sanitarios`)
+- **URL exacta del dataset:** https://datos.comunidad.madrid/dataset/d8a0a444-adf5-4c04-8999-0eac3de52cb7/resource/2948b4da-8b39-42b7-b667-779a5284f39d/download/centros_servicios_establecimientos_sanitarios.csv
+- **Formato:** CSV separado por `;`, UTF-8 con BOM, unos 8 MB
+- **Sistema de referencia:** columnas `localizacion_coordenada_x` y `localizacion_coordenada_y` en ETRS89 / UTM 30N (EPSG:25830)
+- **Licencia:** CC BY 4.0
+- **Fecha de descarga / versión:** ver el manifest (se actualiza a diario)
+- **Granularidad / cobertura:** centro; toda la Comunidad de Madrid
+- **Script:** `sources/madrid.py` (`load_neighbour_centres`)
+- **Qué se usa:** los centros de tipo «Centro de salud» con dependencia «Servicios o Institutos de Salud de las CC.AA» (272 en la Comunidad), fuera del municipio y a menos de 6 km de su límite: 67 en la primera descarga, de los que se usan 63 (los otros 4 son anexos). Los «Consultorios de atención primaria» (153, sobre todo rurales) no se usan.
+- **Problemas conocidos:**
+  - **No trae el nombre del centro**, solo el número de registro y la dirección. Para saber sus médicos hay que cruzarlo con la plantilla del SERMAS, que va por nombre: se hace con una tabla a mano (`cities/madrid_neighbour_centres.csv`). En la primera versión, 31 centros se identifican por el nombre de su zona básica de salud y por OpenStreetMap a la vez (sin ninguna contradicción), 27 por una sola de las dos fuentes y 9 a mano.
+  - Hay puntos del registro sin fila propia en la plantilla (anexos que dependen de otro centro). Se excluyen.
+  - 6 centros de salud públicos no tienen coordenadas (4 en Madrid y 2 en Alcalá de Henares, fuera de la banda). Se dejan fuera con un aviso en el log.
+  - Si aparece en la banda un centro que no está en la tabla, el pipeline se para: hay que añadir su fila a mano.
+  - Dentro del municipio de Madrid tiene 123 centros de salud públicos, frente a los 129 del fichero municipal. No se usa para Madrid.
+
+### Secciones censales del INE
+- **Estado:** en uso (secciones de fuera del municipio, [D24](decisiones.md#d24))
+- **Qué contiene:** los límites de todas las secciones censales de España a 1 de enero de 2024, con su código (`CUSEC`: provincia, municipio, distrito y sección) y el nombre del municipio.
+- **Proveedor:** INE, cartografía digitalizada del seccionado censal
+- **URL exacta del dataset:** https://www.ine.es/prodyser/cartografia/seccionado_2024.zip
+- **Formato:** shapefile comprimido, 66 MB (110 MB sin comprimir)
+- **Sistema de referencia:** ETRS89 / UTM 30N (EPSG:25830)
+- **Licencia:** reutilización libre citando la fuente («Fuente: INE»); pendiente de verificar el texto exacto, como en el resto del INE.
+- **Granularidad / cobertura:** sección censal; toda España (se filtra la provincia y se descarta el municipio)
+- **Script:** `sources/ine.py` (`read_census_sections`, válida para cualquier municipio) y `sources/madrid.py` (`load_neighbour_sections`)
+- **Qué se usa:** las secciones de la provincia de Madrid fuera del municipio cuyo punto de demanda (el de las distancias) está a menos de 4 km de su límite (815 secciones de 20 municipios y 1 312 481 habitantes en la primera ejecución).
+- **Notas:** el año del seccionado tiene que coincidir con el de la población (Atlas de Distribución de Renta de 2024), para que los códigos casen.
+
+### Población por sección censal del INE (Atlas de Distribución de Renta, indicadores demográficos)
+- **Estado:** en uso (población de las secciones de fuera del municipio, [D24](decisiones.md#d24))
+- **Qué contiene:** por sección censal, de 2015 a 2024: población, edad media, porcentaje de menores de 18 y de mayores de 65, tamaño medio del hogar, porcentaje de hogares unipersonales y de población española.
+- **Proveedor:** INE, Atlas de Distribución de Renta de los Hogares, tabla 31105 «Indicadores demográficos» de la provincia de Madrid
+- **URL exacta del dataset:** https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31105.csv
+- **Formato:** el mismo que el de la renta (CSV largo separado por `;`, punto de miles, «.» o vacío sin dato). Los porcentajes y medias usan coma decimal.
+- **Licencia:** como el resto del INE
+- **Script:** `sources/ine.py` y `sources/madrid.py` (`load_neighbour_sections`)
+- **Qué se usa:** solo el indicador «Población», del último año con dato para todas las secciones de la banda.
+- **Notas:** dentro del municipio sirvió para comprobar que el seccionado del Atlas coincide con el municipal (ficha de la renta).
+
 ### Equipamientos municipales (juntas de distrito, bibliotecas, polideportivos…)
 - **Estado:** candidata
 - **Proveedor:** Ayuntamiento de Madrid (datos.madrid.es)
@@ -198,8 +241,8 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Qué contiene:** grafo de calles y caminos transitables a pie (`network_type="walk"` de osmnx)
 - **Proveedor:** OpenStreetMap, descargado con osmnx desde la Overpass API
 - **Licencia:** ODbL (obliga a atribuir: «© colaboradores de OpenStreetMap»)
-- **Fecha de descarga / versión:** ver el manifest (`osm_walk.graphml`, con la versión de osmnx)
-- **Cobertura:** término municipal más un margen de 2 km, para que los caminos puedan salir brevemente del municipio
+- **Fecha de descarga / versión:** ver el manifest (`osm_walk_7000m.graphml`, con la versión de osmnx). La red cambia de una descarga a otra: entre dos descargas con cinco días de diferencia, algunas secciones variaron hasta 0,8 médicos por 10 000 habitantes (`metodologia.md`, hallazgos del efecto borde)
+- **Cobertura:** término municipal más un margen de 7 km, para cubrir los centros y las secciones de fuera del municipio que entran en el cálculo ([D24](decisiones.md#d24)). Se guarda con el margen en el nombre (`osm_walk_7000m.graphml`), así que cambiar el margen obliga a descargarla de nuevo.
 - **Script:** `backend/src/city_resources/network.py`. Se guarda en caché como GraphML en `data/raw/madrid/`.
 - **Notas:** el grafo se trata como no dirigido, porque a pie las calles se recorren en ambos sentidos.
 

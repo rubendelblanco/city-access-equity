@@ -1,8 +1,9 @@
-"""INE income atlas reader (docs/datos.md, "Renta por sección censal")."""
+"""INE section atlas reader (docs/datos.md, "Renta por sección censal" and
+"Población por sección censal del INE")."""
 
 import pytest
 
-from city_resources.sources.ine import read_household_income_atlas
+from city_resources.sources.ine import read_section_atlas
 
 MEASURES = {
     "median": "Mediana de la renta por unidad de consumo",
@@ -47,11 +48,11 @@ def test_reads_latest_complete_year_and_thousands(tmp_path):
         # Old section that no longer exists: ignored.
         *_full_year(2023, {"2807901999": ("1.000", "1.000")}),
     ]
-    income, year = read_household_income_atlas(
-        _write(tmp_path, rows), "28079", ["02005", "01001"], MEASURES
+    income, year = read_section_atlas(
+        _write(tmp_path, rows), ["2807902005", "2807901001"], MEASURES
     )
     assert year == 2023
-    assert income["section_code"].tolist() == ["02005", "01001"]
+    assert income["section_code"].tolist() == ["2807902005", "2807901001"]
     assert income["median"].tolist() == [12100.0, 31850.0]
     assert income["mean"].tolist() == [9870.0, 31340.0]
 
@@ -59,10 +60,29 @@ def test_reads_latest_complete_year_and_thousands(tmp_path):
 def test_raises_when_no_year_covers_every_section(tmp_path):
     rows = _full_year(2024, {"2807901001": ("1.000", "1.000")})
     with pytest.raises(ValueError, match="No year"):
-        read_household_income_atlas(_write(tmp_path, rows), "28079", ["01001", "01002"], MEASURES)
+        read_section_atlas(_write(tmp_path, rows), ["2807901001", "2807901002"], MEASURES)
 
 
 def test_rejects_unexpected_number_format(tmp_path):
     rows = _full_year(2024, {"2807901001": ("31,5", "1.000")})
-    with pytest.raises(ValueError, match="Unexpected income values"):
-        read_household_income_atlas(_write(tmp_path, rows), "28079", ["01001"], MEASURES)
+    with pytest.raises(ValueError, match="Unexpected values"):
+        read_section_atlas(_write(tmp_path, rows), ["2807901001"], MEASURES)
+
+
+def test_fixed_year_and_sections_of_several_municipalities(tmp_path):
+    rows = [
+        *_full_year(2024, {"2807901001": ("1.000", "2.000"), "2800601001": ("3.000", "4.000")}),
+        *_full_year(2023, {"2807901001": ("5.000", "6.000"), "2800601001": ("7.000", "8.000")}),
+    ]
+    path = _write(tmp_path, rows)
+    values, year = read_section_atlas(path, ["2800601001", "2807901001"], MEASURES, year=2023)
+    assert year == 2023
+    assert values["median"].tolist() == [7000.0, 5000.0]
+    with pytest.raises(ValueError, match="Year 2022"):
+        read_section_atlas(path, ["2807901001"], MEASURES, year=2022)
+
+
+def test_rejects_short_section_codes(tmp_path):
+    rows = _full_year(2024, {"2807901001": ("1.000", "1.000")})
+    with pytest.raises(ValueError, match="10-digit"):
+        read_section_atlas(_write(tmp_path, rows), ["01001"], MEASURES)

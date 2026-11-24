@@ -55,6 +55,8 @@ export interface CentreProperties {
   assigned_population: number | null
   // Population of the sections whose nearest centre is this one (section 1.6)
   nearest_population: number
+  // false for the neighbouring municipalities' centres (edge effect, section 1.9)
+  in_city: boolean
 }
 
 export interface MoranSummary {
@@ -153,6 +155,19 @@ export interface Summary {
   income: IncomeRelation | null
   // null for cities without population by age
   age_groups: AgeGroups | null
+  // What the neighbouring municipalities add (section 1.9, D24); null if nothing
+  edge: EdgeEffect | null
+}
+
+export interface EdgeEffect {
+  supply_band_m: number
+  demand_band_m: number
+  facilities: number
+  capacity: number
+  sections: number
+  population: number
+  population_date: string
+  municipalities: number
 }
 
 export type Zones = FeatureCollection<Polygon | MultiPolygon, ZoneProperties>

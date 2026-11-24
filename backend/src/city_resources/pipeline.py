@@ -51,11 +51,16 @@ from city_resources.spatial_weights import queen_contiguity
 
 log = logging.getLogger("pipeline")
 
-# Network buffer around the city, so paths may leave the municipality briefly.
-NETWORK_BUFFER_M = 2000
 # Catchment thresholds (walking metres) and decays computed for sensitivity
 # analysis (open question 3 in docs/metodologia.md).
 THRESHOLDS_M = (1000, 1500, 2000)
+# Edge effect (section 1.9, D24), from the largest threshold d: supply within
+# 3d and demand within 2d of the city in a straight line, and the walking
+# network within 3d + d/2.
+MAX_THRESHOLD_M = max(THRESHOLDS_M)
+SUPPLY_BAND_M = 3 * MAX_THRESHOLD_M
+DEMAND_BAND_M = 2 * MAX_THRESHOLD_M
+NETWORK_BUFFER_M = SUPPLY_BAND_M + MAX_THRESHOLD_M // 2
 DEFAULT_THRESHOLD_M = 1500
 DEFAULT_DECAY = "gaussian"
 # Accessibility models: the 3SFCA is the main one, the 2SFCA is kept for
@@ -109,8 +114,9 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
         len(health_zones),
     )
 
-    distances = _distances(city, zones, sections, centres, raw, processed, refresh=refresh)
-    by_section = _section_accessibility(sections, centres, distances)
+    demand, supply, edge = _with_neighbours(adapter, city, raw, processed, zones, sections, centres)
+    distances = _distances(city, zones, demand, supply, raw, processed, refresh=refresh)
+    by_section = _section_accessibility(sections, demand, supply, distances)
     _official_accessibility(by_section, centres, distances, health_zones, health_zone_links)
     income_relation = None
     if hasattr(adapter, "load_section_income"):
@@ -118,7 +124,7 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
         by_section = by_section.merge(income, on="section_id", how="left", validate="one_to_one")
         income_relation = _income_relation(by_section, list(income.columns[1:]), income_year)
     by_zone = _zone_accessibility(zones, by_section)
-    validation = _validation(sections, centres, distances)
+    validation = _validation(demand, supply, distances, centres)
     moran_by_level = {
         "sections": _autocorrelation(by_section),
         "zones": _autocorrelation(by_zone),
@@ -134,7 +140,8 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     summary["validation"] = validation
     summary["income"] = income_relation
     summary["age_groups"] = age_groups
-    _export_web(by_zone, by_section, centres, summary, web)
+    summary["edge"] = edge
+    _export_web(by_zone, by_section, supply, summary, web)
     default = summary["default"]
     log.info(
         "Done. %s: Gini %.3f by section, %.3f by zone; Moran's I %.3f by section, %.3f by zone",
@@ -171,13 +178,63 @@ def _origins(units: gpd.GeoDataFrame) -> gpd.GeoSeries:
     return centroids.where(inside, units.geometry.representative_point())
 
 
-def _distances(city, zones, sections, centres, raw, processed, *, refresh: bool) -> pd.DataFrame:
-    """Walking distance (m) from every census section to every centre, cached."""
+def _with_neighbours(adapter, city, raw, processed, zones, sections, centres):
+    """Demand units and facilities used in the computation: the city's plus
+    those of the neighbouring municipalities within the edge bands (section
+    1.9, D24), when the adapter provides them.
+
+    Returns (demand, supply, summary of what was added). `demand` and `supply`
+    have an `in_city` column and list the city's units first, in their order.
+    """
+    demand = sections[["section_id", "population", "geometry"]].assign(in_city=True)
+    supply = centres.assign(in_city=True)
+    if not hasattr(adapter, "load_neighbour_centres"):
+        return demand, supply, None
+
+    boundary = zones.union_all()
+    outside_centres = adapter.load_neighbour_centres(city, raw, boundary, SUPPLY_BAND_M)
+    outside = adapter.load_neighbour_sections(city, raw, boundary, DEMAND_BAND_M)
+    # Same demand point as in the distances, so that the band is exact.
+    outside = outside[_origins(outside).distance(boundary) <= DEMAND_BAND_M].reset_index(drop=True)
+    outside_centres.to_parquet(processed / "neighbour_health_centres.parquet")
+    outside.to_parquet(processed / "neighbour_sections.parquet")
+    demand = pd.concat(
+        [demand, outside[["section_id", "population", "geometry"]].assign(in_city=False)],
+        ignore_index=True,
+    )
+    supply = pd.concat([supply, outside_centres.assign(in_city=False)], ignore_index=True)
+    for frame, key in ((demand, "section_id"), (supply, "facility_id")):
+        if frame[key].duplicated().any():
+            raise ValueError(f"Duplicated {key} between the city and its neighbours")
+    log.info(
+        "Edge effect: %d centres (%d doctors) and %d census sections (%d inhabitants) "
+        "from %d neighbouring municipalities",
+        len(outside_centres),
+        outside_centres["capacity"].sum(),
+        len(outside),
+        outside["population"].sum(),
+        outside["municipality_name"].nunique(),
+    )
+    edge = {
+        "supply_band_m": SUPPLY_BAND_M,
+        "demand_band_m": DEMAND_BAND_M,
+        "facilities": len(outside_centres),
+        "capacity": float(outside_centres["capacity"].sum()),
+        "sections": len(outside),
+        "population": int(outside["population"].sum()),
+        "population_date": str(outside["population_date"].iloc[0]),
+        "municipalities": int(outside["municipality_name"].nunique()),
+    }
+    return demand, supply, edge
+
+
+def _distances(city, zones, demand, supply, raw, processed, *, refresh: bool) -> pd.DataFrame:
+    """Walking distance (m) from every demand unit to every facility, cached."""
     path = processed / "distances_health_centres_sections.parquet"
     if path.exists() and not refresh:
         distances = pd.read_parquet(path)
-        same_units = set(distances.index) == set(sections["section_id"])
-        same_centres = set(distances.columns) == set(centres["facility_id"])
+        same_units = set(distances.index) == set(demand["section_id"])
+        same_centres = set(distances.columns) == set(supply["facility_id"])
         if same_units and same_centres:
             return distances
         log.info("Cached distances do not match the current data; recomputing")
@@ -185,7 +242,9 @@ def _distances(city, zones, sections, centres, raw, processed, *, refresh: bool)
     area = zones.union_all().buffer(NETWORK_BUFFER_M)
     log.info("Loading walking network (first run downloads it from OpenStreetMap)…")
     t0 = time.perf_counter()
-    graph = network.load_walk_graph(area, city.metric_crs, raw / "osm_walk.graphml")
+    # The cache name carries the buffer, so that changing it downloads again.
+    cache = raw / f"osm_walk_{NETWORK_BUFFER_M}m.graphml"
+    graph = network.load_walk_graph(area, city.metric_crs, cache)
     log.info(
         "Network: %d nodes, %d edges (%.0f s)",
         graph.number_of_nodes(),
@@ -194,21 +253,30 @@ def _distances(city, zones, sections, centres, raw, processed, *, refresh: bool)
     )
 
     t0 = time.perf_counter()
-    matrix = network.distance_matrix(graph, _origins(sections), centres.geometry)
+    matrix = network.distance_matrix(graph, _origins(demand), supply.geometry)
     log.info("Distance matrix %s computed in %.0f s", matrix.shape, time.perf_counter() - t0)
-    distances = pd.DataFrame(matrix, index=sections["section_id"], columns=centres["facility_id"])
+    distances = pd.DataFrame(matrix, index=demand["section_id"], columns=supply["facility_id"])
     distances.to_parquet(path)
     return distances
 
 
-def _section_accessibility(sections, centres, distances: pd.DataFrame) -> gpd.GeoDataFrame:
+def _section_accessibility(sections, demand, supply, distances: pd.DataFrame) -> gpd.GeoDataFrame:
     """Every model, decay and threshold, with census sections as demand units
-    (sections 1.1-1.2 and 1.7)."""
-    d = distances.loc[sections["section_id"], centres["facility_id"]].to_numpy()
+    (sections 1.1-1.2 and 1.7). Computed over the city and its neighbours
+    (section 1.9) and reported for the city's sections only."""
+    d = distances.loc[demand["section_id"], supply["facility_id"]].to_numpy()
+    in_city = demand["in_city"].to_numpy()
+    if (
+        not demand.loc[in_city, "section_id"]
+        .reset_index(drop=True)
+        .equals(sections["section_id"].reset_index(drop=True))
+    ):
+        raise ValueError("The demand units must start with the city's sections, in order")
     result = sections.copy()
-    result["nearest_centre_m"] = d.min(axis=1)
-    for column, res in _variants(result["population"], centres["capacity"], d):
-        result[column] = res.accessibility * PER_POPULATION
+    # The nearest centre may be in a neighbouring municipality.
+    result["nearest_centre_m"] = d[in_city].min(axis=1)
+    for column, res in _variants(demand["population"], supply["capacity"], d):
+        result[column] = res.accessibility[in_city] * PER_POPULATION
     return result
 
 
@@ -221,23 +289,29 @@ def _variants(population, capacity, d: np.ndarray):
                 yield _column(method_name, decay_name, d0), res
 
 
-def _validation(sections, centres: gpd.GeoDataFrame, distances: pd.DataFrame) -> dict:
-    """Compare the demand the model attributes to each centre with its assigned
-    population (section 1.6, D19). Adds `nearest_population` to `centres` in place."""
-    d = distances.loc[sections["section_id"], centres["facility_id"]].to_numpy()
-    population = sections["population"].to_numpy()
-    assigned = centres["assigned_population"].to_numpy()
-    capacity = centres["capacity"].to_numpy()
+def _validation(demand, supply, distances: pd.DataFrame, centres: gpd.GeoDataFrame) -> dict:
+    """Compare the demand the model attributes to each of the city's centres
+    with its assigned population (section 1.6, D19). The demand includes the
+    neighbouring sections; the neighbouring centres are left out of the
+    comparison, since their own demand is cut by the band (section 1.9).
+
+    Adds `nearest_population` to `supply` and `centres` in place."""
+    d = distances.loc[demand["section_id"], supply["facility_id"]].to_numpy()
+    population = demand["population"].to_numpy()
+    capacity = supply["capacity"].to_numpy()
+    in_city = supply["in_city"].to_numpy()
+    assigned = supply["assigned_population"].to_numpy()[in_city]
 
     def metrics(model) -> dict:
-        result = compare_with_reference(model, assigned)
+        result = compare_with_reference(np.asarray(model)[in_city], assigned)
         return {
             "spearman": round(result.spearman, 4),
             "typical_relative_error": round(result.typical_relative_error, 4),
         }
 
-    nearest = nearest_allocation(population, d)
-    centres["nearest_population"] = nearest.round().astype(int)
+    nearest = nearest_allocation(population, d).round().astype(int)
+    supply["nearest_population"] = nearest
+    centres["nearest_population"] = nearest[in_city]
     indicators = {}
     for column, res in _variants(population, capacity, d):
         indicators[column] = {
@@ -245,7 +319,10 @@ def _validation(sections, centres: gpd.GeoDataFrame, distances: pd.DataFrame) ->
             # R_j against S_j / N_j; both carry S_j, which inflates the correlation.
             "ratio": {
                 "spearman": round(
-                    compare_with_reference(res.supply_ratio, capacity / assigned).spearman, 4
+                    compare_with_reference(
+                        res.supply_ratio[in_city], capacity[in_city] / assigned
+                    ).spearman,
+                    4,
                 )
             },
         }
@@ -299,7 +376,9 @@ def _official_accessibility(
     )
     in_group = centre_group[np.newaxis, :] == group[:, np.newaxis]  # (n, m)
     sections["assigned_centre_m"] = np.where(in_group, d, np.inf).min(axis=1)
-    sections["extra_distance_m"] = sections["assigned_centre_m"] - d.min(axis=1)
+    # Against the nearest centre wherever it is, also in a neighbouring
+    # municipality (section 1.9).
+    sections["extra_distance_m"] = sections["assigned_centre_m"] - sections["nearest_centre_m"]
 
 
 def _income_relation(by_section: gpd.GeoDataFrame, measures: list[str], year: int) -> dict:

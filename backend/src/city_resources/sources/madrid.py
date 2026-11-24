@@ -5,6 +5,7 @@ Turns the raw files into the common schema used by the rest of the pipeline
 docs/datos.md.
 """
 
+import logging
 import re
 import unicodedata
 import zipfile
@@ -12,13 +13,16 @@ from importlib import resources
 from pathlib import Path
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 import pdfplumber
+from shapely.geometry.base import BaseGeometry
 
 from city_resources.cities import CityConfig
 from city_resources.sources import ine
 from city_resources.sources.download import download
 
+log = logging.getLogger(__name__)
 # INE code of the municipality, used to pick it out of province-wide INE tables.
 INE_MUNICIPALITY_CODE = "28079"
 # Income per census section (INE ADRH, D22): output column -> INE indicator.
@@ -26,6 +30,26 @@ INE_MUNICIPALITY_CODE = "28079"
 SECTION_INCOME_MEASURES = {
     "income_median_equivalised": "Mediana de la renta por unidad de consumo",
     "income_net_mean_per_person": "Renta neta media por persona",
+}
+# INE demographic indicator with the population of each census section, used
+# for the sections outside the city (D24).
+SECTION_POPULATION_INDICATOR = "Población"
+# Regional health registry (D24): public primary care centres are this type
+# under this functional dependency (the SERMAS).
+REGISTRY_CENTRE_TYPE = "Centro de salud"
+REGISTRY_PUBLIC_DEPENDENCY = "Servicios o Institutos de Salud de las CC.AA"
+REGISTRY_CRS = "EPSG:25830"
+# Hand-built table: registry centre outside the city -> staffing template name
+# (docs/datos.md, D24). An empty name means the centre is left out.
+NEIGHBOUR_CENTRES_TABLE = "madrid_neighbour_centres.csv"
+NEIGHBOUR_CENTRE_EVIDENCE = {
+    "zone",
+    "osm",
+    "zone+osm",
+    "osm+population",
+    "address",
+    "elimination",
+    "excluded",
 }
 HEALTH_CENTRE_TYPE = "/contenido/entidadesYorganismos/CentrosAtencionMedica/CentrosSalud"
 # Staffing template (SERMAS): marker of the per-centre table and its columns.
@@ -298,13 +322,11 @@ def load_section_income(
     Columns: section_id plus one column per measure in SECTION_INCOME_MEASURES
     (euros per year). Uses the latest year with data for every section.
     """
-    # The INE code is district + section, zero-padded ("01001"); ours is not ("1001").
-    codes = sections["section_id"].str.zfill(5)
-    income, year = ine.read_household_income_atlas(
-        raw_dir / city.sources["section_income"].file,
-        INE_MUNICIPALITY_CODE,
-        codes,
-        SECTION_INCOME_MEASURES,
+    # The INE code is municipality + district + section, zero-padded
+    # ("2807901001"); ours is district + section without padding ("1001").
+    codes = INE_MUNICIPALITY_CODE + sections["section_id"].str.zfill(5)
+    income, year = ine.read_section_atlas(
+        raw_dir / city.sources["section_income"].file, codes, SECTION_INCOME_MEASURES
     )
     income.insert(0, "section_id", sections["section_id"].to_numpy())
     return income.drop(columns="section_code"), year
@@ -370,6 +392,157 @@ def load_health_centres(city: CityConfig, raw_dir: Path) -> gpd.GeoDataFrame:
     centres["assigned_population"] = keys.map(assigned).astype(float)
     columns = ["facility_id", "name", "kind", "capacity", "family_doctors", "paediatricians"]
     return centres[[*columns, "nurses", "assigned_population", "geometry"]]
+
+
+def load_neighbour_centres(
+    city: CityConfig, raw_dir: Path, boundary: BaseGeometry, max_distance_m: float
+) -> gpd.GeoDataFrame:
+    """Public primary care centres outside the city, less than `max_distance_m`
+    in a straight line from its `boundary` (metric CRS), for the edge effect
+    (D24, section 1.9).
+
+    Same columns as `load_health_centres`. `facility_id` is the regional
+    registry number and `assigned_population` is NaN: validation only uses the
+    city's centres. Raises if a centre in the band is not in the hand-built table.
+    """
+    df = pd.read_csv(
+        raw_dir / city.sources["health_registry"].file,
+        sep=";",
+        dtype=str,
+        encoding="utf-8-sig",
+    )
+    df = df[
+        (df["centro_tipo"] == REGISTRY_CENTRE_TYPE)
+        & (df["dependecia_funcional"] == REGISTRY_PUBLIC_DEPENDENCY)
+        # The city's own centres come from the municipal file.
+        & (df["municipio_nombre"] != city.name)
+    ]
+    # The registry has one row per service a centre offers.
+    df = df.drop_duplicates("centro_nro_registro")
+    located = df["localizacion_coordenada_x"].notna() & df["localizacion_coordenada_y"].notna()
+    if not located.all():
+        unlocated = df.loc[~located, ["centro_nro_registro", "municipio_nombre"]]
+        log.warning(
+            "Registry centres without coordinates, left out: %s",
+            ", ".join(f"{r} ({m})" for r, m in unlocated.itertuples(index=False)),
+        )
+    df = df[located]
+    points = gpd.GeoSeries(
+        gpd.points_from_xy(
+            df["localizacion_coordenada_x"].astype(float),
+            df["localizacion_coordenada_y"].astype(float),
+        ),
+        index=df.index,
+        crs=REGISTRY_CRS,
+    ).to_crs(city.metric_crs)
+    in_band = ~points.within(boundary) & (points.distance(boundary) <= max_distance_m)
+    df, points = df[in_band], points[in_band]
+
+    table = read_neighbour_centre_table()
+    missing = sorted(set(df["centro_nro_registro"]) - set(table["registry_id"]))
+    if missing:
+        raise ValueError(f"Registry centres near the city missing from the table: {missing}")
+    stale = sorted(set(table["registry_id"]) - set(df["centro_nro_registro"]))
+    if stale:
+        log.warning("Rows of the neighbour centre table outside the band: %s", stale)
+
+    table = table[table["evidence"] != "excluded"].set_index("registry_id")
+    keep = df["centro_nro_registro"].isin(table.index)
+    df, points = df[keep], points[keep]
+    staffing_name = df["centro_nro_registro"].map(table["staffing_name"])
+    centres = gpd.GeoDataFrame(
+        {
+            "facility_id": df["centro_nro_registro"].to_numpy(),
+            "name": (staffing_name + " (" + df["municipio_nombre"] + ")").to_numpy(),
+            "kind": "health_centre",
+            "staffing_key": staffing_name.map(_normalize_name).to_numpy(),
+        },
+        geometry=points.to_numpy(),
+        crs=city.metric_crs,
+    )
+    staffing = _load_staffing(raw_dir / city.sources["health_centre_staffing"].file)
+    centres = centres.merge(
+        staffing, left_on="staffing_key", right_index=True, how="left", validate="one_to_one"
+    )
+    missing = centres.loc[centres["family_doctors"].isna(), "name"].tolist()
+    if missing:
+        raise ValueError(f"Neighbour centres not found in the staffing template: {missing}")
+    counts = ["family_doctors", "paediatricians", "nurses"]
+    centres[counts] = centres[counts].astype(int)
+    centres["capacity"] = (centres["family_doctors"] + centres["paediatricians"]).astype(float)
+    centres["assigned_population"] = np.nan
+    columns = ["facility_id", "name", "kind", "capacity", "family_doctors", "paediatricians"]
+    return (
+        centres[[*columns, "nurses", "assigned_population", "geometry"]]
+        .sort_values("facility_id")
+        .reset_index(drop=True)
+    )
+
+
+def read_neighbour_centre_table() -> pd.DataFrame:
+    """The hand-built registry centre -> staffing name table, with its format checked."""
+    path = resources.files("city_resources.cities") / NEIGHBOUR_CENTRES_TABLE
+    table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+    columns = [
+        "registry_id",
+        "municipality",
+        "address",
+        "staffing_name",
+        "evidence",
+        "confidence",
+        "note",
+    ]
+    if list(table.columns) != columns:
+        raise ValueError(f"Neighbour centre table must have columns {columns}")
+    if not table["evidence"].isin(NEIGHBOUR_CENTRE_EVIDENCE).all():
+        raise ValueError("Unknown evidence value in the neighbour centre table")
+    if not table["confidence"].isin(HEALTH_ZONE_CONFIDENCE - {""}).all():
+        raise ValueError("Unknown confidence value in the neighbour centre table")
+    excluded = table["evidence"] == "excluded"
+    if (table.loc[excluded, "staffing_name"] != "").any() or (
+        table.loc[~excluded, "staffing_name"] == ""
+    ).any():
+        raise ValueError("Only excluded centres may (and must) have no staffing name")
+    named = table.loc[~excluded, "staffing_name"].map(_normalize_name)
+    if table["registry_id"].duplicated().any() or named.duplicated().any():
+        raise ValueError("Duplicated centre in the neighbour centre table")
+    return table
+
+
+def load_neighbour_sections(
+    city: CityConfig, raw_dir: Path, boundary: BaseGeometry, max_distance_m: float
+) -> gpd.GeoDataFrame:
+    """Census sections outside the city that reach within `max_distance_m` of
+    its `boundary` (metric CRS), with their population, for the edge effect
+    (D24, section 1.9). The caller picks the ones whose demand point is in the band.
+
+    Columns: section_id (full INE code), municipality_name, population,
+    population_date, geometry (metric CRS). Boundaries and population are from
+    the same year, so that the codes match.
+    """
+    area = boundary.buffer(max_distance_m)
+    sections, year = ine.read_census_sections(
+        raw_dir / city.sources["census_sections_ine"].file, area, city.metric_crs
+    )
+    sections = sections[
+        ~sections["section_code"].str.startswith(INE_MUNICIPALITY_CODE) & sections.intersects(area)
+    ].reset_index(drop=True)
+    population, _ = ine.read_section_atlas(
+        raw_dir / city.sources["section_demographics"].file,
+        sections["section_code"],
+        {"population": SECTION_POPULATION_INDICATOR},
+        year=year,
+    )
+    return gpd.GeoDataFrame(
+        {
+            "section_id": sections["section_code"],
+            "municipality_name": sections["municipality_name"],
+            "population": population["population"].astype(int).to_numpy(),
+            "population_date": f"{year}-01-01",
+        },
+        geometry=sections.geometry,
+        crs=sections.crs,
+    )
 
 
 def _load_staffing(path: Path) -> pd.DataFrame:

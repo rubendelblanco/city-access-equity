@@ -162,7 +162,7 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - **Fuente de los centros:** dataset municipal «Sedes. Centros de atención médica» (130 centros de salud), a falta de una fuente del SERMAS. Ver `datos.md`.
   - **Capacidad:** $S_j = 1$ para todos los centros, porque no hay datos de capacidad. *Sustituido por [D17](#d17): plazas de medicina de familia y pediatría.*
   - **Punto de demanda:** el centroide de cada barrio, o un punto interior cuando el centroide cae fuera del polígono. *Sustituido por [D15](#d15): centroides de secciones censales.*
-  - **Distancia:** a pie por la red de OpenStreetMap (grafo no dirigido), más la distancia en línea recta desde cada punto a su nodo más cercano. La red cubre el municipio más un margen de 2 km.
+  - **Distancia:** a pie por la red de OpenStreetMap (grafo no dirigido), más la distancia en línea recta desde cada punto a su nodo más cercano. La red cubre el municipio más un margen de 2 km (ampliado a 7 km en [D24](#d24)).
   - **Umbrales y decaimiento:** se calculan $d_0 \in \{1000, 1500, 2000\}$ m con decaimiento binario y gaussiano. Por defecto se muestra gaussiano con 1500 m (unos 20 minutos andando). El análisis de sensibilidad lo hace la propia interfaz.
   - **Unidades:** centros por cada 10 000 habitantes.
 - **Motivo:** cerrar un prototipo completo de principio a fin con los datos disponibles. Cada punto está ligado a una pregunta abierta de `metodologia.md`.
@@ -312,4 +312,23 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - Ponderar la demanda por edad: cambia el modelo de acceso, no cómo se reparte; es la pregunta abierta 6.
   - Un índice de concentración ordenado por la proporción de mayores de la sección: mezcla la composición de la sección con el acceso y se lee peor que el cociente.
   - Grupos por nacionalidad: el padrón la trae y sería fácil añadirlos, pero la pregunta es la edad; quedan como extensión.
+
+<a id="d24"></a>
+
+## D24 · Efecto borde: centros a menos de 6 km y secciones a menos de 4 km del municipio
+- **Fecha:** 2026-11-24
+- **Estado:** provisional
+- **Resuelve:** la pregunta abierta 5 de `metodologia.md`.
+- **Decisión:** calcular el acceso con los centros públicos de atención primaria a menos de 6 km del límite municipal ($3\bar{d}$) y las secciones censales a menos de 4 km ($2\bar{d}$), con la red peatonal a menos de 7 km, y dar resultados solo para las secciones del municipio (`metodologia.md`, sección 1.9). Detalles:
+  - **Centros de fuera:** ubicación del registro de centros sanitarios de la Comunidad de Madrid (tipo «Centro de salud», dependencia del SERMAS). Ese registro no trae el nombre, así que cada centro se cruza con la plantilla del SERMAS mediante una tabla versionada (`backend/src/city_resources/cities/madrid_neighbour_centres.csv`), con la evidencia de cada fila: el nombre de la zona básica de salud en la que está el centro, el nombre del centro en OpenStreetMap a menos de 200 m, la dirección o la población asignada (como en [D21](#d21)).
+  - **Centros sin fila propia en la plantilla:** se excluyen, porque sus médicos ya cuentan en el centro del que dependen. La población de la zona lo confirma en Boadilla («Infante Don Luis de Borbón», anexo de «Condes de Barcelona») y en Velilla de San Antonio (de Mejorada del Campo).
+  - **Secciones de fuera:** límites del INE a 1 de enero de 2024 y población del Atlas de Distribución de Renta del INE de 2024.
+- **Motivo:**
+  - Las bandas son las mínimas que dejan exactos los índices de las secciones del municipio, y no dependen de la ciudad: salen del mayor umbral.
+  - Sin ellas, las secciones del borde pierden la oferta de al lado y los centros del borde, la demanda de al lado: los dos errores van en sentidos opuestos y no se compensan.
+- **Alternativas descartadas:**
+  - Solo los centros de fuera, sin su población: daría a los vecinos del borde una oferta que en realidad comparten, y sobrestimaría su acceso.
+  - Toda la Comunidad de Madrid: mucho más cálculo (red y distancias) sin cambiar nada dentro del municipio.
+  - Geocodificar los nombres de la plantilla: los nombres son ambiguos fuera de contexto y los geocodificadores públicos no reconocen centros de salud de forma fiable.
+- **Resultado:** en Madrid el efecto es pequeño en el acceso (el Gini y la población sin acceso apenas cambian) y grande en la distancia al centro más cercano en algunos barrios del borde, como El Cañaveral (`metodologia.md`, hallazgos).
 

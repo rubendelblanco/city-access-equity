@@ -13,6 +13,12 @@ Common schema (all geometries in the city's metric CRS):
   the reference year
 - section age (optional, `load_section_age`): section_id, age (single years,
   the last band open-ended), population
+- neighbours for the edge effect (optional, both or neither; docs/metodologia.md
+  section 1.9): `load_neighbour_centres(city, raw_dir, boundary, max_distance_m)`
+  returns facilities outside the city within that straight-line distance of its
+  boundary, with the facility columns; `load_neighbour_sections(...)` returns
+  demand units outside the city that reach that distance: section_id,
+  municipality_name, population, population_date, geometry
 
 A city without finer demand units can return its zones as sections, with
 section_id equal to zone_id.

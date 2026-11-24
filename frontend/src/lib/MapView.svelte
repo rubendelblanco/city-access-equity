@@ -128,9 +128,10 @@
       source: 'centres',
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 15, 6],
-        'circle-color': '#1b1b1b',
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 1,
+        // Neighbouring municipalities' centres (section 1.9): hollow
+        'circle-color': ['case', ['get', 'in_city'], '#1b1b1b', '#ffffff'],
+        'circle-stroke-color': ['case', ['get', 'in_city'], '#ffffff', '#1b1b1b'],
+        'circle-stroke-width': ['case', ['get', 'in_city'], 1, 1.5],
       },
     })
 
@@ -168,9 +169,11 @@
         .setHTML(
           `<strong>${c.name}</strong><br>` +
             `Medicina de familia: ${c.family_doctors} · Pediatría: ${c.paediatricians}<br>` +
-            `Enfermería: ${c.nurses}<br>` +
-            `Población asignada (SERMAS): ${c.assigned_population == null ? 'sin dato' : formatInteger.format(c.assigned_population)}<br>` +
-            `Población por cercanía: ${formatInteger.format(c.nearest_population)}`,
+            `Enfermería: ${c.nurses}` +
+            (c.in_city
+              ? `<br>Población asignada (SERMAS): ${c.assigned_population == null ? 'sin dato' : formatInteger.format(c.assigned_population)}<br>` +
+                `Población por cercanía: ${formatInteger.format(c.nearest_population)}`
+              : '<br><small>Municipio vecino: cuenta para el acceso de los barrios cercanos.</small>'),
         )
         .addTo(m)
     })
