@@ -1,0 +1,281 @@
+# Guía de estudio
+
+Para entender y poder defender lo hecho hasta ahora. No sustituye a [metodologia.md](metodologia.md), que es la referencia formal: aquí va la idea de cada bloque, por qué se eligió así, qué alternativas había y las preguntas que es fácil que te haga un tutor.
+
+**Cómo usarla:** lee cada bloque y, antes de abrir las respuestas (los desplegables), intenta contestar tú. Si no te sale, vuelve a la sección de la metodología que se indica.
+
+Las cifras son las de los hallazgos de la metodología a 2026-11-25. Si se recalcula algo, manda la metodología.
+
+---
+
+## Mapa general
+
+El trabajo responde a tres preguntas, una por bloque:
+
+1. **¿Cuánto acceso tiene cada sitio?** Un índice por sección censal: médicos por 10 000 habitantes a los que se llega andando, teniendo en cuenta que otros vecinos compiten por los mismos médicos (3SFCA).
+2. **¿Está bien repartido?** Cuánta desigualdad hay (Gini), si está agrupada en el espacio (Moran, LISA) y a quién le toca la peor parte (renta y edad).
+3. **¿Dónde habría que abrir centros nuevos?** Programación lineal entera (MCLP y p-mediana) para elegir $k$ ubicaciones, y otra vez el bloque 1 para medir cuánto mejora el reparto.
+
+Todo descansa en una **matriz de distancias a pie** $d_{ij}$ entre los puntos de demanda (secciones) y los de oferta (centros), calculada sobre la red de calles de OpenStreetMap.
+
+**Cifras básicas de Madrid:** 2462 secciones censales, 131 barrios, 3 535 865 habitantes (padrón, 1-10-2026), 129 centros de salud con 2366 médicos de familia y pediatras (entre 3 y 43 por centro; mediana 17). Con el efecto borde se añaden 63 centros y 815 secciones de 20 municipios vecinos.
+
+---
+
+## Bloque 0 · Datos y distancias
+
+### Ideas clave
+- **Unidad: sección censal**, no barrio ni distrito ([D1](decisiones.md#d1), [D15](decisiones.md#d15)). El modelo reduce cada zona a un punto y supone que toda su población vive ahí. En un barrio grande ese punto puede caer en un parque, lejos de la gente (hallazgo H1: Casa de Campo salía sin acceso). La sección tiene unos 1400 habitantes de mediana y encaja exactamente dentro del barrio, así que el error del punto es pequeño y se puede agregar a barrio sin pérdidas.
+- **Distancia por la red, no en línea recta** ([D3](decisiones.md#d3)). A pie, el camino real es en mediana 1,4 veces la línea recta hasta el centro más cercano, y llega a 2,3 veces en el 5 % peor (barreras como la M-30, las vías del tren o el río).
+- **Capacidad = médicos** ([D17](decisiones.md#d17)): plazas de medicina de familia más pediatría de la plantilla del SERMAS. Es la capacidad *prevista*, que no depende de la demanda. Las consultas sí dependen de ella, y por eso no se usan como capacidad.
+- **La red de OSM cambia** entre descargas, y no por calles nuevas, sino por ediciones del mapa que osmnx convierte en cortes (una calle marcada con aceras aparte). Por eso se guarda en caché y los resultados finales usarán una sola versión.
+
+### Preguntas de defensa
+
+<details><summary>¿Por qué no usar el distrito, que es lo que usa el Ayuntamiento para casi todo?</summary>
+
+Con 21 distritos no hay observaciones suficientes para la estadística espacial, y cada distrito mezcla zonas muy distintas, así que la media tapa las bolsas de mal acceso. Por sección se ven; por barrio ya se diluyen (el I de Moran por barrio no es significativo y por sección sí).
+</details>
+
+<details><summary>Si el punto de demanda es el centroide de la sección, ¿no tienes el mismo problema que con el barrio?</summary>
+
+Es el mismo tipo de error, pero mucho menor, porque la sección es pequeña. Además se usa un punto *interior* cuando el centroide cae fuera del polígono. La mejora se comprobó: con secciones, la población sin acceso bajó del 14,3 % al 7,6 % y la conservación de la oferta pasó a cumplirse.
+</details>
+
+<details><summary>¿Por qué médicos y no número de centros?</summary>
+
+Con $S_j = 1$, un centro de 3 médicos cuenta igual que uno de 43. El caso de El Pardo lo mostró: su centro pequeño hacía de su sección un valor atípico enorme que dominaba el I de Moran. Con médicos, el atípico desaparece.
+</details>
+
+<details><summary>¿Y si la plantilla dotada no está cubierta (vacantes)?</summary>
+
+Es un supuesto declarado: se tratan las plazas como ocupadas. En la ciudad de Madrid las vacantes deberían ser pocas, porque se concentran en municipios pequeños. Si apareciera un dato de plazas cubiertas, bastaría con cambiar $S_j$.
+</details>
+
+---
+
+## Bloque 1 · Accesibilidad
+
+Referencia: [metodologia.md](metodologia.md), secciones 1.1 a 1.9.
+
+### 2SFCA: la idea en dos pasos
+1. **Cada centro** calcula cuántos médicos tiene por cada habitante de su alrededor: $R_j = S_j / (\text{población a menos de } d_0)$.
+2. **Cada sección** suma los $R_j$ de los centros que tiene a menos de $d_0$.
+
+$A_i$ se lee como médicos por habitante a tu alcance, ya descontada la competencia de tus vecinos. Con **decaimiento** $W(d)$, lo cercano pesa más que lo lejano. El gaussiano vale 1 en $d = 0$ y 0 en $d = d_0$.
+
+**Conservación:** $\sum_i P_i A_i = \sum_j S_j$, porque cada médico se reparte entero entre la población que lo tiene a su alcance. Es el test automático más útil: si no se cumple, hay un error en el código o en los datos (así se detectó H1).
+
+### 3SFCA: por qué es el indicador principal
+En el 2SFCA, una persona con cinco centros cerca cuenta **entera en los cinco**. La **validación** ([D19](decisiones.md#d19)) lo mostró con datos: la demanda que el 2SFCA atribuye a cada centro no se parece a su población asignada real (Spearman 0,03). El 3SFCA reparte a cada persona entre sus centros con un peso $G_{kj} = W(d_{kj}) / \sum_l W(d_{kl})$, que suma 1 por sección. Así la correlación sube a 0,58 y el error típico baja del 61 % al 23 % ([D20](decisiones.md#d20)).
+
+### Validación
+Se compara la demanda del modelo con la **población asignada** de cada centro (tarjetas sanitarias, Observatorio de Resultados del SERMAS). Se usa la correlación de rangos porque las escalas no coinciden, y un error relativo después de reescalar. La referencia mínima es asignar cada sección a su centro más cercano: Spearman 0,67, mejor que cualquier modelo. Tiene sentido, porque la asignación real es por zona básica y se parece mucho a la cercanía.
+
+### Acceso según la asignación oficial
+Médicos del grupo de centros que te toca, divididos entre la población de ese grupo ([D21](decisiones.md#d21)). Es el acceso *real* dentro de la organización, frente al *potencial* del 3SFCA. Su Gini es 0,110, frente al 0,281 del 3SFCA. **Conclusión central:** el SERMAS reparte bien los médicos por paciente; la desigualdad viene de *dónde están los centros* respecto a la población.
+
+### Efecto borde
+Los de la periferia pueden ir a centros del municipio de al lado, que también atienden a su propia población. Se añaden los centros a menos de $3\bar{d} = 6$ km y las secciones a menos de $2\bar{d} = 4$ km, con $\bar{d} = 2000$ m el mayor umbral ([D24](decisiones.md#d24)).
+- **Por qué esas bandas:** un $A_i$ usa centros a $\bar{d}$; cada uno de esos $R_j$ usa secciones a $\bar{d}$ del centro (ya van $2\bar{d}$); y en el 3SFCA el peso $G$ de esas secciones mira todos sus centros ($3\bar{d}$). Se miden en línea recta, que nunca es mayor que la distancia a pie, así que son suficientes, no una aproximación.
+- **Resultado:** en Madrid el efecto en el índice es pequeño (el Gini no se mueve), porque el borde es casi todo monte o autopista. Sí cambia la distancia: para 119 000 madrileños el centro más cercano está en otro municipio (El Cañaveral: Coslada a 2,9 km frente a Madrid a 5,5 km).
+
+### Preguntas de defensa
+
+<details><summary>¿Por qué 1500 m?</summary>
+
+Unos 20 minutos andando. Ahora mismo es un parámetro con **análisis de sensibilidad** (1000, 1500 y 2000 m, binario y gaussiano), y la validación da un argumento empírico para no bajar de 1500 m: con 1000 m los centros pierden la demanda que de verdad atienden. **Pendiente:** justificarlo con bibliografía o normativa (pregunta abierta 3). Es un punto débil conocido; mejor decirlo tú antes de que te lo pregunten.
+</details>
+
+<details><summary>¿Por qué el resultado es tan sensible al umbral?</summary>
+
+Porque el umbral decide quién tiene algún centro a su alcance. Con 1000 m, el 20,9 % de la población no tiene ninguno; con 2000 m, el 5 %. El Gini por sección del 2SFCA gaussiano va de 0,49 a 0,20. Por eso se presentan varios umbrales y no uno solo.
+</details>
+
+<details><summary>El 3SFCA cuenta la distancia dos veces (en G y en W). ¿No es un error?</summary>
+
+Es la formulación original de Wan, Zou y Sternberg (2012), y se documenta como límite. La alternativa (el 2SFCA con modelo de Huff, Luo 2014) la cuenta una vez, y en la exploración validó casi igual. Si el tutor lo prefiere, se añade como tercera variante sin tocar lo demás.
+</details>
+
+<details><summary>¿Por qué no calibrar el umbral para que la validación salga lo mejor posible?</summary>
+
+Con 129 centros y un modelo tan simple se ajustaría ruido, y se mezclaría la validación con el ajuste: ya no se podría usar como prueba independiente. La validación *informa* la elección del umbral, pero no la fija.
+</details>
+
+<details><summary>¿Por qué no se valida el indicador oficial con la población asignada?</summary>
+
+Porque la tabla zona–centro se construyó en parte con ese mismo dato (evidencia «población» en [D21](decisiones.md#d21)). Sería circular.
+</details>
+
+<details><summary>¿Qué diferencia hay entre «sin acceso» en el 2SFCA y en el 3SFCA?</summary>
+
+Ninguna: estar sin acceso depende solo de si tienes algún centro a menos de $d_0$, no de cómo se reparte la demanda. Por eso es un 7,6 % en los dos.
+</details>
+
+---
+
+## Bloque 2 · Desigualdad
+
+Referencia: [metodologia.md](metodologia.md), sección 2.
+
+### Gini ponderado
+Cuánto difiere en promedio el acceso entre dos personas al azar, dividido por el doble del acceso medio. 0 es igualdad perfecta. Se pondera por población, porque una sección con 3000 habitantes debe pesar más que una con 300.
+- **Por sección 0,281, por barrio 0,142.** No es una contradicción: la media del barrio compensa sus secciones buenas y malas. Es el **MAUP** (problema de la unidad espacial modificable): el resultado depende de la unidad. Se presentan los dos.
+
+### I de Moran y LISA
+- **Moran global:** ¿los sitios con acceso parecido tienden a estar juntos? Se usa la contigüidad *queen*: dos zonas son vecinas si comparten algún punto de la frontera ([D16](decisiones.md#d16)). Por sección, $I = 0{,}625$ (agrupación clara); por barrio, $-0{,}023$ (nada).
+- **LISA:** el mismo cálculo zona a zona. Clasifica como **bajo-bajo** (bolsa de mal acceso), alto-alto, o islotes. Significación por **999 permutaciones**, porque no hay una distribución teórica fiable.
+- **Robustez** ([D18](decisiones.md#d18)): el I depende de $z_i^2$, y una zona extrema puede cambiarle el signo (El Pardo con $S_j = 1$). Se calcula también sobre $\ln(1 + A_i)$ y se informa de cuánto pesa la zona más influyente.
+- **Contraste con PySAL:** el I global y la matriz de pesos coinciden exactamente con `esda` y `libpysal`.
+
+### Renta: índice de concentración
+Se ordena a la población de la sección más pobre a la más rica y se mira cómo se reparte el acceso ([D22](decisiones.md#d22)). $C < 0$ quiere decir que el acceso se concentra en los de menos renta. **Resultado:** $C = -0{,}044$; el quinto más pobre tiene un 26 % más de acceso que el más rico. Es pequeño frente al Gini (0,28): la desigualdad es sobre todo geográfica, no de renta.
+- **Solo el orden de la renta, no su valor**, porque el INE recorta las rentas altas y redondea las medianas.
+- **Sin p-valores**, porque el acceso y la renta están autocorrelacionados en el espacio, y el error típico habitual sería falsamente preciso (pregunta abierta 11).
+
+### Edad
+El cociente entre el acceso medio de un grupo y el de toda la población ([D23](decisiones.md#d23)). **Los niños son el grupo peor servido:** −4,8 % de acceso, y un 12,2 % sin centro a 1500 m, frente al 7,6 % general. Viven en los barrios nuevos (Valdebebas, El Cañaveral, Ensanche de Vallecas), donde los equipamientos llegan después que las familias.
+
+### Preguntas de defensa
+
+<details><summary>Si el Gini por barrio es la mitad, ¿cuál es el «verdadero»?</summary>
+
+Ninguno: miden cosas distintas. Por sección mide la desigualdad entre vecindarios pequeños; por barrio, entre barrios, una vez promediado lo de dentro. La sección es la referencia, porque es la unidad en la que se calcula el modelo. Esa dependencia de la unidad es el MAUP, y presentarla es parte del resultado.
+</details>
+
+<details><summary>¿Por qué permutaciones y no la aproximación normal del I de Moran?</summary>
+
+La aproximación normal supone condiciones (normalidad, muchas zonas regulares) que con datos asimétricos y muchas secciones a 0 no se cumplen bien. Las permutaciones no suponen ninguna distribución: comparan con lo que saldría si los valores estuvieran colocados al azar.
+</details>
+
+<details><summary>Con 2462 contrastes LISA al 5 %, ¿no habrá falsos positivos?</summary>
+
+Sí, del orden del 5 %. Está documentado como limitación, y la corrección FDR es la mejora prevista. También se vio que las clasificaciones cerca de $p = 0{,}05$ cambian según la semilla, así que los recuentos LISA se presentan como aproximados.
+</details>
+
+<details><summary>¿El resultado de la renta quiere decir que los ricos están peor atendidos?</summary>
+
+No necesariamente. Hay dos explicaciones que estos datos no distinguen: la red se planificó con más densidad donde vive más gente de renta baja y media, o los ricos usan más la sanidad privada y su demanda real de la pública es menor que la que supone el modelo. Además la relación es ecológica: renta de la sección, no de cada persona.
+</details>
+
+<details><summary>¿Por qué el índice de concentración y no una correlación con la renta?</summary>
+
+La correlación pesa igual cada sección, tenga la población que tenga, y no se lee como un reparto entre ricos y pobres. $C$ pondera por población, se interpreta con una curva como la de Lorenz y es la medida estándar de desigualdad socioeconómica en salud (Wagstaff y otros, 1991).
+</details>
+
+---
+
+## Bloque 3 · Optimización: dónde abrir centros nuevos
+
+Referencia: [metodologia.md](metodologia.md), sección 3, y [D25](decisiones.md#d25).
+
+### El escenario
+**Ampliar la red:** se abren $k$ centros nuevos con médicos nuevos, sin tocar los que ya hay (tampoco los de fuera). Es la pregunta realista: nadie cierra un centro para abrir otro.
+- **Candidatos:** el punto de demanda de cada sección del municipio (2462). Ya están sobre la red y son más densos donde vive la gente. Los solares reales quedan como mejora.
+- **Tamaño de un centro nuevo:** 17 médicos, la mediana de los centros de Madrid. **Los modelos de localización no lo usan**; solo sirve para evaluar después cada solución con el 3SFCA.
+
+### Los dos modelos
+Lo único que necesitan es, para cada sección $i$, su población $P_i$, la distancia a su centro actual más cercano $D_i$ y la distancia a cada candidato $d_{ic}$.
+
+- **MCLP, máxima cobertura** (Church y ReVelle, 1974). **Pregunta:** ¿qué $k$ sitios dan un centro a menos de 1500 m al mayor número de personas que hoy no lo tienen? Solo entran las secciones sin cobertura ($D_i > 1500$). **Por qué es el principal:** con el decaimiento gaussiano y el corte en $d_0$, una sección tiene acceso 0 si y solo si no tiene ningún centro a menos de $d_0$. Así que maximiza *exactamente* cuánto baja la población sin acceso.
+- **p-mediana** (Hakimi, 1964). **Pregunta:** ¿qué $k$ sitios reducen más la distancia total a pie, ponderada por población? Cada sección solo puede pasar a un candidato que le quede **más cerca que su centro actual**. Ese recorte deja el problema en 30 789 asignaciones posibles, frente a unos 6 millones sin él.
+
+### Variables y restricciones, en palabras
+- $x_c = 1$ si se abre el candidato $c$. Se abren $k$.
+- **MCLP:** $z_i = 1$ si la sección $i$ queda cubierta, y solo puede valer 1 si se abre algún candidato a menos de $d_0$ de ella ($z_i \le \sum_{c \in N_i} x_c$). Se maximiza $\sum P_i z_i$.
+- **p-mediana:** $y_{ic} = 1$ si la sección $i$ pasa a usar el candidato $c$. Cada sección usa como mucho uno ($\sum_c y_{ic} \le 1$), y solo si está abierto ($y_{ic} \le x_c$). Se maximiza el ahorro $\sum P_i (D_i - d_{ic})\, y_{ic}$.
+
+### Cómo se resuelven
+- **Exacto:** programación lineal entera con HiGHS (`scipy.optimize.milp`). **Solo las $x$ se declaran enteras:** fijado qué se abre, la mejor asignación y la cobertura ya salen enteras solas, y declarar menos variables enteras acelera mucho la ramificación. Tarda 0,1 s (MCLP) y 2 s (p-mediana).
+- **Voraz:** abrir de uno en uno el que más mejora. Los dos objetivos son **submodulares**, es decir, de rendimientos decrecientes: un sitio aporta menos cuantos más hay ya abiertos. Por eso el voraz garantiza al menos el $1 - 1/e \approx 63\,\%$ del óptimo (Nemhauser, Wolsey y Fisher, 1978). En la práctica: igual que el óptimo en el MCLP, y como mucho a un 0,15 % en la p-mediana.
+- **Contraste con `spopt`** (PySAL, con el resolvedor CBC): el mismo óptimo en todos los casos probados.
+
+### Resultados
+
+| | Sin acceso | Distancia media | Gini por sección |
+|---|---|---|---|
+| Red actual | 264 484 | 820 m | 0,281 |
+| MCLP, 5 centros | 158 364 | 752 m | 0,263 |
+| MCLP, 10 centros | 116 481 | 735 m | 0,260 |
+
+- Los centros van a los **barrios nuevos**: Ensanche de Vallecas el primero, y luego Mirasierra, Valdefuentes, Lucero y El Cañaveral.
+- **Rendimientos decrecientes:** los 5 primeros cubren a 106 000 personas; los 5 siguientes, solo a 42 000 más.
+- **Los dos objetivos se separan a partir de 5 centros:** la p-mediana empieza a poner centros en barrios densos que ya están cubiertos, porque acortan el paseo de mucha gente. Es el dilema entre eficiencia y cobertura.
+- **El Gini no baja siempre:** un centro de 17 médicos en un barrio poco poblado da allí un acceso muy alto y aumenta la dispersión. Es el argumento para optimizar directamente la equidad (siguiente paso posible).
+
+### Preguntas de defensa
+
+<details><summary>¿Por qué basta con que las x sean enteras?</summary>
+
+Si fijas qué candidatos se abren ($x$ enteras), en el MCLP lo mejor es poner $z_i = 1$ en toda sección que tenga un candidato abierto cerca, y en la p-mediana, mandar cada sección a su candidato abierto que más ahorre. Las dos cosas son enteras sin pedirlo. Así el resolvedor solo ramifica sobre las $x$.
+</details>
+
+<details><summary>¿Por qué la solución con 6 centros no contiene siempre a la de 5?</summary>
+
+Porque el óptimo con $k + 1$ puede reorganizar los sitios: dos centros bien colocados pueden sustituir a uno que era el mejor en solitario. Por eso cada $k$ se resuelve por separado. El voraz, en cambio, sí da soluciones anidadas, porque nunca deshace lo que abrió.
+</details>
+
+<details><summary>Si el voraz es casi óptimo, ¿para qué el exacto?</summary>
+
+Precisamente para poder afirmar que es casi óptimo: sin el exacto no se puede medir el gap. Con este tamaño el exacto tarda segundos. Las heurísticas tendrán sentido con problemas más grandes o con objetivos no lineales, como la equidad.
+</details>
+
+<details><summary>¿Qué es la submodularidad y por qué da el 63 %?</summary>
+
+Una función de conjuntos es submodular si añadir un elemento aporta menos cuanto más grande es el conjunto. La población cubierta lo es: un sitio nuevo cubre a menos gente nueva si ya hay otros abiertos cerca. Para funciones submodulares, monótonas y no negativas con una restricción de cardinalidad, el voraz consigue al menos $(1 - 1/e)$ del óptimo. La cota sale de que cada paso voraz cierra al menos una fracción $1/k$ de lo que falta para el óptimo, y $(1 - 1/k)^k \le 1/e$.
+</details>
+
+<details><summary>¿Por qué el MCLP y spopt eligen sitios distintos si dan el mismo óptimo?</summary>
+
+Hay **óptimos alternativos**: dos secciones vecinas que cubren exactamente a la misma población sin cobertura valen lo mismo. Se comprobó que las secciones cubiertas son idénticas; solo cambia cuál de los empatados se elige.
+</details>
+
+<details><summary>¿Por qué no se usan las capacidades en los modelos de localización?</summary>
+
+El MCLP y la p-mediana clásicos deciden solo dónde, no cuánto. El efecto en médicos por habitante se mide después, recalculando el 3SFCA con los centros nuevos. Elegir también el tamaño de cada centro con un presupuesto de médicos es una extensión prevista (sección 3.4 de la metodología).
+</details>
+
+<details><summary>¿Por qué no se cierran o se mueven centros actuales?</summary>
+
+Porque no es un plan aplicable: los centros tienen edificio y personal. El escenario de reubicar la misma plantilla sí sirve para medir cuánto se pierde por la ubicación actual, y queda como comparación ([D25](decisiones.md#d25)).
+</details>
+
+---
+
+## Bloque 4 · Arquitectura (por si sale)
+
+- **Los modelos son una librería pura** ([D12](decisiones.md#d12)): reciben matrices y devuelven resultados. No saben de qué ciudad son ni de dónde salen los datos. Por eso se pueden testear con ejemplos a mano y contrastar con PySAL.
+- **La ciudad es un parámetro** ([D2](decisiones.md#d2)): todo lo de Madrid está en su configuración y en sus adaptadores de datos.
+- **Todo se precalcula** en un pipeline reproducible ([D6](decisiones.md#d6), [D10](decisiones.md#d10)); la web solo muestra. La API queda para los escenarios a medida.
+- **Tests de propiedades matemáticas:** la conservación de la oferta, $\sum_i I_i = n I$ en LISA, y el exacto contra la fuerza bruta en problemas pequeños.
+
+---
+
+## Puntos débiles que conviene tener preparados
+
+Mejor sacarlos tú que esperar a que te los saquen:
+
+1. **El umbral de 1500 m** no está justificado con bibliografía (pregunta abierta 3).
+2. **Toda la población cuenta como demanda de la sanidad pública**, aunque parte usa seguros privados, sobre todo en los barrios ricos.
+3. **Adultos y niños, juntos:** médicos de familia y pediatras se suman frente a toda la población.
+4. **Sin inferencia en la relación con la renta** (pregunta abierta 11).
+5. **Los candidatos no son solares reales**, y no se sabe si hay suelo disponible.
+6. **La tabla zona–centro está hecha a mano** a partir de evidencias indirectas; el 1,1 % de la población está en zonas sin resolver.
+7. **Las referencias bibliográficas están por verificar** antes de citarlas en la memoria.
+
+---
+
+## Autoevaluación rápida
+
+Si puedes contestar esto sin mirar, tienes el trabajo dominado:
+
+1. ¿Qué mide $A_i$ y en qué unidades?
+2. ¿Qué propiedad se usa como test del 2SFCA y por qué se cumple?
+3. ¿Qué dato demostró que el 2SFCA reparte mal la demanda?
+4. ¿Por qué 6 km y 4 km en el efecto borde?
+5. ¿Por qué el Gini por barrio es menor que por sección?
+6. ¿Qué significa una sección bajo-bajo y cómo se decide que es significativa?
+7. ¿Qué signo tiene el índice de concentración y qué significa?
+8. ¿Por qué el MCLP maximiza exactamente la reducción de la población sin acceso?
+9. ¿Qué garantiza el voraz y por qué?
+10. ¿Cuál es la conclusión principal del trabajo hasta ahora? *(Pista: la desigualdad de acceso viene de dónde están los centros, no de cuántos médicos tiene cada uno; y los barrios nuevos, con muchos niños, son los peor servidos.)*

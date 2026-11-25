@@ -22,6 +22,7 @@ TFG de Matemática Computacional: equidad espacial en el acceso a recursos públ
 | Descargar, limpiar o usar cualquier fuente de datos | `docs/datos.md` |
 | Implementar o modificar un modelo (accesibilidad, desigualdad, optimización) | `docs/metodologia.md` |
 | Proponer un cambio de enfoque, o saber por qué algo se hizo así | `docs/decisiones.md` |
+| Repasar lo hecho o preparar su defensa | `docs/guia-estudio.md` |
 
 ## Mantener la documentación al día
 
