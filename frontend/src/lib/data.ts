@@ -89,13 +89,26 @@ export interface IncomeDescription {
   concentration: number
   // Weighted mean per income quintile, poorest first
   quantile_means: number[]
+  // Bootstrap interval and p-value resampling whole zones (D28)
+  concentration_ci?: [number, number]
+  concentration_p?: number
+}
+
+// Quintile ratio and Spearman correlation, with their bootstrap inference (D28)
+export interface IncomeIndicator extends IncomeDescription {
+  spearman: number
+  spearman_ci?: [number, number]
+  spearman_p?: number
+  ratio?: number
+  ratio_ci?: [number, number]
+  ratio_p?: number
 }
 
 export interface IncomeMeasure {
   // Mean income and population of each quintile, poorest first
   quantile_income: number[]
   quantile_population: number[]
-  indicators: Record<string, IncomeDescription & { spearman: number }>
+  indicators: Record<string, IncomeIndicator>
   distances: Record<'nearest_centre_m' | 'extra_distance_m', IncomeDescription>
 }
 
@@ -104,6 +117,7 @@ export interface IncomeRelation {
   // Key of the main income measure in `measures`
   main: string
   groups: number
+  bootstrap?: { replicates: number; level: number; blocks: number }
   measures: Record<string, IncomeMeasure>
 }
 

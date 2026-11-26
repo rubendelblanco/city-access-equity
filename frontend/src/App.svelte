@@ -376,12 +376,23 @@
               <small>(mediana por unidad de consumo, INE {s.income.year})</small>:
               <IncomeChart means={byIncome.quantile_means} incomes={income.quantile_income} yLabel="Médicos / 10 000 hab." />
               Índice de concentración: {formatSigned.format(byIncome.concentration)}
+              {#if byIncome.concentration_ci && s.income.bootstrap}
+                <small>
+                  (intervalo al {formatPercent.format(s.income.bootstrap.level)}: de
+                  {formatSigned.format(byIncome.concentration_ci[0])} a {formatSigned.format(byIncome.concentration_ci[1])};
+                  {byIncome.concentration_ci[0] > 0 || byIncome.concentration_ci[1] < 0
+                    ? 'la relación no es casualidad'
+                    : 'no se puede descartar que sea casualidad'})
+                </small>
+              {/if}
               <small>
                 (negativo: el acceso se concentra en la población con menos renta{robust
                   ? `; con la renta neta media por persona, ${formatSigned.format(robust.indicators[indicator].concentration)}`
                   : ''}). Distancia media al centro más cercano, del quinto con menos renta al de más:
                 {income.distances.nearest_centre_m.quantile_means.map((d) => format.format(Math.round(d))).join(' · ')} m.
-                Sin contraste de significación.
+                {#if s.income.bootstrap}
+                  Intervalo por bootstrap, remuestreando {s.income.bootstrap.blocks} {UNIT_PLURAL.zones} enteros.
+                {/if}
               </small>
             </dd>
           {/if}

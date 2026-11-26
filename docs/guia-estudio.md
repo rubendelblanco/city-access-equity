@@ -141,7 +141,7 @@ Cuánto difiere en promedio el acceso entre dos personas al azar, dividido por e
 ### Renta: índice de concentración
 Se ordena a la población de la sección más pobre a la más rica y se mira cómo se reparte el acceso ([D22](decisiones.md#d22)). $C < 0$ quiere decir que el acceso se concentra en los de menos renta. **Resultado:** $C = -0{,}044$; el quinto más pobre tiene un 26 % más de acceso que el más rico. Es pequeño frente al Gini (0,28): la desigualdad es sobre todo geográfica, no de renta.
 - **Solo el orden de la renta, no su valor**, porque el INE recorta las rentas altas y redondea las medianas.
-- **Sin p-valores**, porque el acceso y la renta están autocorrelacionados en el espacio, y el error típico habitual sería falsamente preciso (pregunta abierta 11).
+- **Significación por bootstrap por barrios** ([D28](decisiones.md#d28)). El error típico habitual sería falsamente preciso, porque el acceso y la renta están autocorrelacionados en el espacio. Por eso se remuestrean barrios enteros, no secciones: intervalo de $C$ de −0,071 a −0,019, $p < 0{,}001$. Sale significativo con todos los indicadores.
 
 ### Edad
 El cociente entre el acceso medio de un grupo y el de toda la población ([D23](decisiones.md#d23)). **Los niños son el grupo peor servido:** −4,8 % de acceso, y un 12,2 % sin centro a 1500 m, frente al 7,6 % general. Viven en los barrios nuevos (Valdebebas, El Cañaveral, Ensanche de Vallecas), donde los equipamientos llegan después que las familias.
@@ -171,6 +171,11 @@ No necesariamente. Hay dos explicaciones que estos datos no distinguen: la red s
 <details><summary>¿Por qué el índice de concentración y no una correlación con la renta?</summary>
 
 La correlación pesa igual cada sección, tenga la población que tenga, y no se lee como un reparto entre ricos y pobres. $C$ pondera por población, se interpreta con una curva como la de Lorenz y es la medida estándar de desigualdad socioeconómica en salud (Wagstaff y otros, 1991).
+</details>
+
+<details><summary>¿Es significativo un $C$ de −0,044? ¿Por qué remuestreas barrios y no secciones?</summary>
+
+Sí: con el bootstrap por barrios el intervalo al 95 % va de −0,071 a −0,019. Se remuestrean barrios porque las secciones vecinas comparten centros y renta, así que no son observaciones independientes. Remuestreando secciones sueltas el intervalo sale la mitad de ancho, con una precisión que no es real. Por barrio, en cambio, el acceso ya casi no está autocorrelacionado, y hay 131, bastantes para remuestrear. Con distritos como bloques sale casi lo mismo. Límite: la renta sigue algo autocorrelacionada entre barrios vecinos; una regresión espacial sería la comprobación siguiente.
 </details>
 
 ---
@@ -309,7 +314,7 @@ Mejor sacarlos tú que esperar a que te los saquen:
 1. **El umbral de 1500 m** no está justificado con bibliografía (pregunta abierta 3).
 2. **Toda la población cuenta como demanda de la sanidad pública**, aunque parte usa seguros privados, sobre todo en los barrios ricos.
 3. **Adultos y niños, juntos:** médicos de familia y pediatras se suman frente a toda la población. La demanda ponderada por edad corrige en parte la diferencia de uso, pero no separa la oferta.
-4. **Sin inferencia en la relación con la renta** (pregunta abierta 11).
+4. **La inferencia con la renta es por bootstrap por barrios,** que supone barrios independientes; la renta sigue algo autocorrelacionada entre barrios vecinos. La regresión espacial queda como comprobación ([D28](decisiones.md#d28)).
 5. **Los candidatos no son solares reales**, y no se sabe si hay suelo disponible.
 6. **La tabla zona–centro está hecha a mano** a partir de evidencias indirectas; el 1,1 % de la población está en zonas sin resolver.
 7. **Las referencias bibliográficas están por verificar** antes de citarlas en la memoria.

@@ -23,7 +23,6 @@ from datetime import UTC, datetime
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-from scipy.stats import spearmanr
 
 from city_resources import network, paths
 from city_resources.cities import load_city
@@ -51,8 +50,11 @@ from city_resources.models.demand import (
 from city_resources.models.heuristics import greedy as equity_greedy
 from city_resources.models.heuristics import simulated_annealing, swap_local_search
 from city_resources.models.inequality import (
-    concentration_index,
+    bootstrap_p_value,
+    cluster_bootstrap,
     group_mean_ratio,
+    income_statistics,
+    percentile_interval,
     quantile_groups,
     quantile_means,
     weighted_gini,
@@ -99,6 +101,16 @@ PER_POPULATION = 10_000
 # columns compared across them besides the accessibility indicators.
 INCOME_GROUPS = 5
 INCOME_DISTANCES = ("nearest_centre_m", "extra_distance_m")
+# Inference on the income relation (section 2.3, D28): replicates of the
+# bootstrap that resamples whole zones, and the level of its intervals.
+INCOME_BOOTSTRAP = 2000
+INCOME_LEVEL = 0.95
+# (field of IncomeStatistics, name in the summary, value under "no relation")
+INCOME_STATISTICS = (
+    ("concentration", "concentration", 0.0),
+    ("quantile_ratio", "ratio", 1.0),
+    ("spearman", "spearman", 0.0),
+)
 # Age groups compared with the whole population (section 2.4, D23): name ->
 # (first age, last age or None for open-ended). Under-14s match paediatrics.
 AGE_GROUPS = {"age_0_13": (0, 13), "age_65_plus": (65, None), "age_80_plus": (80, None)}
@@ -569,26 +581,61 @@ def _income_relation(by_section: gpd.GeoDataFrame, measures: list[str], year: in
     For each income measure (the first is the main one): the concentration
     index, the Spearman correlation and the mean by income quintile of every
     indicator, plus the concentration index and quintile means of the distance
-    columns. By census section only.
+    columns. Each statistic comes with its bootstrap interval and p-value,
+    resampling whole zones (D28). By census section only.
     """
-    population = by_section["population"]
+    population = by_section["population"].to_numpy(dtype=float)
+    indicators = _indicators(by_section)
+    columns = [*indicators, *INCOME_DISTANCES]
+    values = by_section[columns].to_numpy(dtype=float)
+    replicates = list(
+        cluster_bootstrap(by_section["zone_id"], INCOME_BOOTSTRAP, _rng("income_bootstrap"))
+    )
 
-    def describe(values: pd.Series, income: pd.Series, digits: int) -> dict:
-        means = quantile_means(values, income, population, INCOME_GROUPS)
-        return {
-            "concentration": round(concentration_index(values, income, population), 4),
-            "quantile_means": [round(float(v), digits) for v in means],
-        }
+    def rounded(values) -> list[float]:
+        return [round(float(v), 4) for v in values]
 
-    result: dict = {"year": year, "main": measures[0], "groups": INCOME_GROUPS, "measures": {}}
+    result: dict = {
+        "year": year,
+        "main": measures[0],
+        "groups": INCOME_GROUPS,
+        "bootstrap": {
+            "replicates": INCOME_BOOTSTRAP,
+            "level": INCOME_LEVEL,
+            "blocks": int(by_section["zone_id"].nunique()),
+        },
+        "measures": {},
+    }
     for measure in measures:
-        income = by_section[measure]
-        indicators = {}
-        for column in _indicators(by_section):
-            indicators[column] = describe(by_section[column], income, 3)
-            indicators[column]["spearman"] = round(
-                float(spearmanr(by_section[column], income).statistic), 4
-            )
+        income = by_section[measure].to_numpy(dtype=float)
+        point = income_statistics(values, income, population, INCOME_GROUPS)
+        samples = [
+            income_statistics(values[i], income[i], population[i], INCOME_GROUPS)
+            for i in replicates
+        ]
+        # One entry per column: quantile means, then each statistic with its
+        # interval and p-value (only the concentration index for distances).
+        entries = [
+            {
+                "quantile_means": [
+                    round(float(v), 3 if k < len(indicators) else 1)
+                    for v in quantile_means(values[:, k], income, population, INCOME_GROUPS)
+                ]
+            }
+            for k in range(len(columns))
+        ]
+        for field, name, null in INCOME_STATISTICS:
+            draws = np.array([getattr(s, field) for s in samples])
+            estimate = getattr(point, field)
+            ci = percentile_interval(draws, INCOME_LEVEL).T
+            p = bootstrap_p_value(draws, null)
+            for k, entry in enumerate(entries):
+                if name != "concentration" and k >= len(indicators):
+                    continue
+                entry[name] = round(float(estimate[k]), 4)
+                entry[f"{name}_ci"] = rounded(ci[k])
+                entry[f"{name}_p"] = round(float(p[k]), 4)
+
         result["measures"][measure] = {
             "quantile_income": [
                 round(float(v)) for v in quantile_means(income, income, population, INCOME_GROUPS)
@@ -600,8 +647,8 @@ def _income_relation(by_section: gpd.GeoDataFrame, measures: list[str], year: in
             )
             .astype(int)
             .tolist(),
-            "indicators": indicators,
-            "distances": {c: describe(by_section[c], income, 1) for c in INCOME_DISTANCES},
+            "indicators": dict(zip(indicators, entries, strict=False)),
+            "distances": dict(zip(INCOME_DISTANCES, entries[len(indicators) :], strict=True)),
         }
     return result
 

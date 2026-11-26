@@ -393,3 +393,20 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - **Pesos de fórmulas de capitación** de la bibliografía: de otros sistemas sanitarios, y suelen incluir sexo y morbilidad, que aquí no hay.
   - **Separar la oferta de pediatría y la de medicina de familia,** cada una con su población: más preciso para los niños, pero cambia también la oferta; queda como extensión (sección 2.4).
 - **Resultado (2026-11-26):** pesos de 1,09 (0 a 13 años), 0,80 (14 a 64) y 1,63 (65 o más), con $R^2 = 0{,}83$ en 261 centros. El acceso apenas cambia: mismo Gini por sección (0,281), correlación de 0,99 entre barrios y validación algo mejor (0,586 frente a 0,579). Sirve como prueba de robustez del indicador principal (`metodologia.md`, hallazgos).
+
+<a id="d28"></a>
+
+## D28 · Inferencia de la relación con la renta: bootstrap por barrios
+- **Fecha:** 2026-11-26
+- **Estado:** provisional
+- **Resuelve:** la pregunta abierta 11 de `metodologia.md`.
+- **Decisión:** dar intervalos de confianza al 95 % y p-valores del índice de concentración, del cociente entre el quintil de menos renta y el de más, y de la correlación de rangos, remuestreando barrios enteros con reemplazamiento ($B = 2000$, intervalo de percentiles, semilla fija). Sección 2.3 de `metodologia.md`.
+- **Motivo:**
+  - Las secciones no son independientes: un error típico que lo suponga daría una precisión falsa.
+  - Por barrio, la autocorrelación del acceso es casi nula, y hay 131: bloques grandes y numerosos a la vez.
+  - Se aplica tal cual al índice de concentración, sin suponer ninguna distribución, y se explica en dos frases.
+- **Alternativas descartadas por ahora:**
+  - **Regresión espacial** (modelo de error espacial del acceso sobre la renta): es lo estándar en econometría espacial, pero mide otra cosa (una pendiente, no el índice de concentración) y depende de la matriz de pesos. Queda como comprobación.
+  - **Permutaciones que conservan la autocorrelación** (por ejemplo, rotando el mapa de la renta): más difíciles de hacer bien en un municipio de forma irregular.
+  - **Distritos como bloques:** solo 21, demasiado pocos para el bootstrap.
+- **Resultado (2026-11-26):** la relación es significativa con todos los indicadores de acceso y las dos medidas de renta. Con el 3SFCA gaussiano de 1500 m, $C = -0{,}044$, con un intervalo de −0,071 a −0,019 y $p < 0{,}001$. Con distritos como bloques sale casi igual; con secciones sueltas, el intervalo sería la mitad de ancho (`metodologia.md`, hallazgos).

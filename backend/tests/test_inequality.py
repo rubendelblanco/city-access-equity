@@ -2,11 +2,16 @@
 
 import numpy as np
 import pytest
+from scipy.stats import spearmanr
 
 from city_resources.models.inequality import (
+    bootstrap_p_value,
+    cluster_bootstrap,
     concentration_index,
     fractional_rank,
     group_mean_ratio,
+    income_statistics,
+    percentile_interval,
     quantile_means,
     weighted_gini,
 )
@@ -103,3 +108,84 @@ def test_group_mean_ratio_edge_cases():
     assert np.isnan(group_mean_ratio([0.0, 0.0], [1.0, 1.0], [1.0, 1.0]))
     with pytest.raises(ValueError):
         group_mean_ratio([1.0, 2.0], [2.0, 0.0], [1.0, 1.0])  # group larger than the unit
+
+
+def test_income_statistics_match_the_scalar_measures():
+    rng = np.random.default_rng(3)
+    n = 200
+    # Rounded income, so that there are ties as in the INE data.
+    income = np.round(rng.lognormal(10, 0.4, n), -3)
+    population = rng.integers(500, 2500, n).astype(float)
+    values = np.column_stack(
+        [rng.gamma(2, 3, n), -0.001 * income + rng.normal(0, 1, n) + 50, np.zeros(n)]
+    )
+    stats = income_statistics(values, income, population)
+    for k in range(2):
+        assert stats.concentration[k] == pytest.approx(
+            concentration_index(values[:, k], income, population)
+        )
+        means = quantile_means(values[:, k], income, population)
+        assert stats.quantile_ratio[k] == pytest.approx(means[0] / means[-1])
+        assert stats.spearman[k] == pytest.approx(spearmanr(values[:, k], income).statistic)
+    # A column that is all zeros has no defined index, ratio or correlation.
+    assert np.isnan(stats.concentration[2])
+    assert np.isnan(stats.quantile_ratio[2])
+    assert np.isnan(stats.spearman[2])
+
+
+def test_income_statistics_reject_bad_shapes():
+    with pytest.raises(ValueError, match="one row per unit"):
+        income_statistics(np.ones((3, 2)), [1, 2], [1, 1])
+
+
+def test_cluster_bootstrap_draws_whole_clusters():
+    clusters = np.array(["b", "a", "b", "c", "a", "b"])
+    for sample in cluster_bootstrap(clusters, 50, np.random.default_rng(0)):
+        drawn = clusters[sample]
+        # Every drawn cluster comes with all its units.
+        for c, count in zip(*np.unique(drawn, return_counts=True), strict=True):
+            assert count % (clusters == c).sum() == 0
+        # As many clusters as there are.
+        assert (
+            sum(
+                count // (clusters == c).sum()
+                for c, count in zip(*np.unique(drawn, return_counts=True), strict=True)
+            )
+            == 3
+        )
+
+
+def test_cluster_bootstrap_is_reproducible():
+    clusters = np.repeat(np.arange(10), 3)
+    first = list(cluster_bootstrap(clusters, 5, np.random.default_rng(7)))
+    second = list(cluster_bootstrap(clusters, 5, np.random.default_rng(7)))
+    assert all(np.array_equal(a, b) for a, b in zip(first, second, strict=True))
+
+
+def test_percentile_interval_and_p_value():
+    draws = np.arange(1, 1001, dtype=float)[:, None] / 1000 - 0.1
+    lower, upper = percentile_interval(draws, 0.9)[:, 0]
+    assert lower == pytest.approx(np.quantile(draws, 0.05))
+    assert upper == pytest.approx(np.quantile(draws, 0.95))
+    # 100 of the 1000 draws are <= 0: p = 2 * 100 / 1000.
+    assert bootstrap_p_value(draws, 0.0)[0] == pytest.approx(0.2)
+    assert bootstrap_p_value(draws, -1.0)[0] == 0
+    assert bootstrap_p_value(np.zeros((10, 1)), 0.0)[0] == 1
+
+
+def test_cluster_bootstrap_interval_covers_a_clear_relation():
+    # Access falls with income within and across clusters: the interval of C
+    # lies below 0 and the p-value is small.
+    rng = np.random.default_rng(5)
+    clusters = np.repeat(np.arange(60), 20)
+    income = rng.normal(0, 1, 60)[clusters] + rng.normal(0, 0.3, clusters.size)
+    access = np.exp(-0.5 * income + rng.normal(0, 0.2, clusters.size))
+    population = np.ones(clusters.size)
+    draws = np.array(
+        [
+            income_statistics(access[i], income[i], population[i]).concentration
+            for i in cluster_bootstrap(clusters, 300, rng)
+        ]
+    )
+    assert percentile_interval(draws)[1, 0] < 0
+    assert bootstrap_p_value(draws, 0.0)[0] < 0.01

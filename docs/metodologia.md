@@ -321,7 +321,29 @@ El cociente $\bar{A}_1 / \bar{A}_5$ compara el 20 % con menos renta con el 20 % 
 
 **Qué se calcula.** Para todos los indicadores de acceso (los dos modelos con sus umbrales y decaimientos, y el oficial), con las dos medidas de renta, solo por sección: la renta es un dato de sección y agregarla a barrio exigiría promediar medianas.
 
-**Sin contraste de significación, por ahora.** Las fórmulas habituales del error típico de $C$ suponen observaciones independientes, y aquí tanto el acceso como la renta tienen una fuerte autocorrelación espacial (sección 2.2), así que darían una precisión falsa. Se presentan como descriptivos; la inferencia espacial queda como pregunta abierta 11. Una regresión espacial del acceso sobre la renta es una posible extensión.
+**Inferencia: bootstrap por barrios ([D28](decisiones.md#d28)).** Las fórmulas habituales del error típico de $C$ suponen secciones independientes. Aquí no lo son: dos secciones vecinas comparten casi los mismos centros, y la renta también va por zonas (sección 2.2). Esas fórmulas darían una precisión falsa. En su lugar se remuestrean **barrios enteros** (bootstrap por conglomerados; Efron y Tibshirani, 1993; Field y Welsh, 2007):
+
+1. Se sortean, con reemplazamiento, tantos barrios como hay en la ciudad, $m$. Un barrio puede salir varias veces o ninguna.
+2. La réplica son todas las secciones de los barrios sorteados, repetidas tantas veces como salga su barrio, con su población, su acceso y su renta.
+3. En la réplica se recalcula todo desde el principio: los rangos fraccionarios $R_i$, el índice $C^*$, el cociente de quintiles $\bar{A}_1^* / \bar{A}_5^*$ y la correlación de rangos $\rho^*$.
+
+Se repite $B = 2000$ veces, con todos los indicadores sobre las mismas réplicas y una semilla fija ([D16](decisiones.md#d16)).
+
+- **Intervalo de confianza al 95 %:** los percentiles 2,5 y 97,5 de las $B$ réplicas (intervalo de percentiles).
+- **p-valor bootstrap** de la hipótesis «no hay relación» ($C = 0$; para el cociente, $\bar{A}_1 / \bar{A}_5 = 1$; para $\rho$, $\rho = 0$):
+
+  $$p = \min\left(1,\; \frac{2}{B} \min\big(\#\{C^* \le 0\},\; \#\{C^* \ge 0\}\big)\right)$$
+
+  Es el menor nivel $lpha$ para el que el intervalo de percentiles al $1 - lpha$ deja fuera el 0. Con $B = 2000$, el menor p-valor distinguible es 0,001.
+
+**Por qué barrios.** Los bloques tienen que ser lo bastante grandes para que lo que pasa en uno se parezca poco a lo que pasa en otro, y tiene que haber bastantes para que el remuestreo funcione. Con 131 barrios se cumplen las dos cosas: por barrio, la autocorrelación del acceso es casi nula (sección 2.2), mientras que por sección es muy fuerte. Los distritos (21) serían bloques más seguros, pero demasiado pocos.
+
+**Límites:**
+- **Barrios vecinos no son independientes del todo.** La renta sigue teniendo autocorrelación entre barrios, así que el intervalo puede quedar algo estrecho. Una regresión espacial del acceso sobre la renta (modelo de error espacial) sería la comprobación natural; queda como extensión.
+- **El número de secciones varía entre réplicas,** porque los barrios no tienen todos las mismas. Es lo habitual en el bootstrap por conglomerados.
+- **Inferencia sobre la ciudad, no sobre una población mayor.** Las secciones son todas las de Madrid, no una muestra. El intervalo responde a otra pregunta: si la relación observada es robusta a qué barrios concretos hay, o si la sostienen unos pocos.
+
+Lo mismo se calcula para el índice de concentración de las distancias.
 
 ### 2.4 Acceso por grupos de edad ([D23](decisiones.md#d23))
 
@@ -443,6 +465,25 @@ Se abren exactamente $k$ centros, aunque alguno no baje el Gini.
 ## Hallazgos del prototipo (centros de salud, Madrid)
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
+
+### Significación de la relación con la renta (2026-11-26, [D28](decisiones.md#d28))
+
+Sección 2.3: bootstrap por barrios (131 bloques, 2000 réplicas), con la mediana de la renta por unidad de consumo. Intervalos al 95 %.
+
+| | $C$ | Intervalo | $p$ | 1.º / 5.º quintil | Intervalo |
+|---|---|---|---|---|---|
+| 3SFCA gaussiano, 1500 m | −0,044 | −0,071 a −0,019 | < 0,001 | 1,26 | 1,09 a 1,47 |
+| 2SFCA gaussiano, 1500 m | −0,065 | −0,093 a −0,039 | < 0,001 | 1,45 | 1,24 a 1,70 |
+| Asignación oficial | −0,029 | −0,043 a −0,015 | < 0,001 | 1,16 | 1,08 a 1,24 |
+| 3SFCA por edad, gaussiano, 1500 m | −0,052 | −0,078 a −0,027 | < 0,001 | 1,31 | 1,13 a 1,52 |
+| Distancia al centro más cercano | +0,074 | +0,017 a +0,133 | 0,006 | | |
+| Distancia de más al centro asignado | +0,135 | +0,030 a +0,234 | 0,011 | | |
+
+- **La relación es real, no un efecto de unos pocos barrios.** Con los 19 indicadores y las dos medidas de renta, el intervalo de $C$ queda entero por debajo de 0. Los menos claros son los de 1000 m con decaimiento gaussiano: $p$ entre 0,014 y 0,044.
+- **El cociente de quintiles también,** salvo en dos casos con la renta media por persona y 1000 m (3SFCA gaussiano, $p = 0{,}11$; ídem por edad, $p = 0{,}06$), donde el intervalo roza el 1.
+- **La distancia al centro más cercano es la menos robusta.** Con la mediana de la renta es significativa ($p = 0{,}006$); con la renta media por persona, no ($C = +0{,}048$, $p = 0{,}07$).
+- **Contar las secciones como independientes habría exagerado la precisión.** Remuestreando secciones sueltas, el intervalo de $C$ del 3SFCA (−0,057 a −0,031) sale la mitad de ancho que por barrios. Con distritos como bloques (21) sale casi igual que por barrios (−0,072 a −0,020), así que la elección del bloque no cambia la conclusión.
+- **Qué no cambia.** El efecto sigue siendo pequeño frente al Gini (0,28), y la interpretación sigue abierta: planificación de la red o uso de la sanidad privada (hallazgo «Acceso según la renta»). Lo que el bootstrap añade es que el signo no es casualidad.
 
 ### Demanda ponderada por edad (2026-11-26, [D27](decisiones.md#d27))
 
@@ -577,7 +618,7 @@ Sección 2.3, con la renta del Atlas del INE de 2024 y el padrón de 2026, por s
   - la población con más renta usa más la sanidad privada (mutualidades y seguros), así que su demanda real de la pública es menor que la que supone el modelo, que cuenta a todos los empadronados.
 
   En el segundo caso, el menor acceso medido en los barrios ricos sería en parte un artefacto. Separar las dos explicaciones necesitaría datos de aseguramiento privado por zona, que no tenemos.
-- **Cautelas de los datos.** La relación es ecológica (renta de la sección, no de cada persona), sin contraste de significación (pregunta abierta 11), y el INE recorta las rentas más altas: unas 100 secciones (154 000 personas, sobre todo en Chamartín, Salamanca, Chamberí y Moncloa-Aravaca) comparten el valor máximo. Como solo se usa el orden y todas caen en el 5.º quintil, el recorte no cambia los quintiles y apenas afecta a $C$.
+- **Cautelas de los datos.** La relación es ecológica (renta de la sección, no de cada persona), con su significación comprobada después por bootstrap (hallazgo de [D28](decisiones.md#d28)), y el INE recorta las rentas más altas: unas 100 secciones (154 000 personas, sobre todo en Chamartín, Salamanca, Chamberí y Moncloa-Aravaca) comparten el valor máximo. Como solo se usa el orden y todas caen en el 5.º quintil, el recorte no cambia los quintiles y apenas afecta a $C$.
 
 ### Acceso según la asignación oficial (2026-11-24, [D21](decisiones.md#d21))
 
@@ -715,7 +756,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
    Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
 9. ~~**Valores atípicos en el I de Moran.** El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal.~~ *Resuelta: [D18](decisiones.md#d18). El resultado principal es el I sobre $A_i$; la robustez se comprueba con el I sobre $\log(1 + A_i)$ y la influencia máxima (sección 2.2), y los rangos se descartan. Con el 3SFCA y los datos actuales el procedimiento hace lo que se esperaba. Por sección, ninguna zona pesa más del 6,5 % y el I sobre el logaritmo es parecido al principal con todos los indicadores. Por barrio, los dos únicos I significativos dependen de un barrio: con el gaussiano de 1000 m, $I = -0{,}098$ ($p = 0{,}03$) y Pavones pesa el 12,9 %; con el binario de 2000 m, $I = 0{,}131$ ($p = 0{,}005$) y El Goloso pesa el 13,6 %. Sobre el logaritmo dejan de ser significativos ($p = 0{,}22$ y $p = 0{,}09$), así que no se presentan como hallazgo.*
 10. ~~**Variante del 2SFCA con competencia entre centros.**~~ *Resuelta: [D20](decisiones.md#d20), sección 1.7.* La validación ([D19](decisiones.md#d19)) muestra que el 2SFCA clásico no reparte la demanda como la realidad, y que repartirla entre los centros alcanzables (3SFCA, o 2SFCA con modelo de Huff) se acerca mucho más. Se decidió pasar al 3SFCA como indicador principal, manteniendo el 2SFCA calculado al lado.
-11. **Inferencia con autocorrelación espacial** (sección 2.3). El índice de concentración y la correlación con la renta se presentan sin contraste de significación, porque el acceso y la renta están autocorrelacionados espacialmente y el error típico habitual sería demasiado optimista. Opciones: bootstrap por bloques espaciales (por ejemplo, remuestreando barrios enteros), permutaciones que conserven la autocorrelación, o una regresión espacial (modelo de error espacial) del acceso sobre la renta.
+11. ~~**Inferencia con autocorrelación espacial** (sección 2.3).~~ **Resuelta:** bootstrap por barrios (sección 2.3 y [D28](decisiones.md#d28)); la regresión espacial queda como comprobación posible. El índice de concentración y la correlación con la renta se presentan sin contraste de significación, porque el acceso y la renta están autocorrelacionados espacialmente y el error típico habitual sería demasiado optimista. Opciones: bootstrap por bloques espaciales (por ejemplo, remuestreando barrios enteros), permutaciones que conserven la autocorrelación, o una regresión espacial (modelo de error espacial) del acceso sobre la renta.
 
 ---
 
@@ -731,6 +772,8 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 - Luo, W. y Qi, Y. (2009). An enhanced two-step floating catchment area (E2SFCA) method for measuring spatial accessibility to primary care physicians. *Health & Place*.
 - Moran, P. A. P. (1950). Notes on continuous stochastic phenomena. *Biometrika*.
 - Nemhauser, G. L., Wolsey, L. A. y Fisher, M. L. (1978). An analysis of approximations for maximizing submodular set functions—I. *Mathematical Programming*.
+- Efron, B. y Tibshirani, R. J. (1993). *An Introduction to the Bootstrap*. Chapman & Hall.
+- Field, C. A. y Welsh, A. H. (2007). Bootstrapping clustered data. *Journal of the Royal Statistical Society: Series B*, 69(3).
 - O'Donnell, O., van Doorslaer, E., Wagstaff, A. y Lindelow, M. (2008). *Analyzing Health Equity Using Household Survey Data*. Banco Mundial (capítulo 8: el índice de concentración).
 - ReVelle, C. y Swain, R. (1970). Central facilities location. *Geographical Analysis*.
 - Teitz, M. B. y Bart, P. (1968). Heuristic methods for estimating the generalized vertex median of a weighted graph. *Operations Research*.
