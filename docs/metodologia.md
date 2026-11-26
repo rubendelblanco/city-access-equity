@@ -575,23 +575,23 @@ Sección 1.9. Entran 63 centros de fuera (1155 médicos) y 815 secciones de fuer
 - **En Madrid el efecto borde es pequeño.** Solo cambian dos barrios más de un 5 %: Cuatro Vientos (de 3,82 a 4,65; una sección de 2498 personas pasa de no tener acceso a tener el C.S. Marie Curie de Leganés a 1,3 km) y Campamento (de 6,96 a 6,56, porque sus centros también atienden ahora a vecinos de Pozuelo). Con el umbral binario de 2000 m se suman El Cañaveral (+1,65), Buenavista (+0,20) y Aravaca (−0,38), y la población sin acceso baja de 177 557 a 167 727.
 - **Por qué es pequeño.** Casi todo el límite del municipio es suelo sin vivienda (Casa de Campo, El Pardo, Monte de Valdelatas, el Jarama, Barajas) o queda detrás de la M-40 y la M-50. Pocas secciones de un lado y centros del otro están a menos de 2 km andando.
 - **Donde sí cambia es la distancia.** Para 119 000 madrileños el centro más cercano está en otro municipio. El caso más claro es **El Cañaveral**: el C.S. El Puerto de Coslada está a 2,9 km, y el centro de Madrid más cercano, que es el asignado, a 5,5 km. Aun así, El Cañaveral sigue sin acceso, porque los dos quedan a más de 2 km. En Butarque, el C.S. Perales del Río (Getafe) está unos 600 m más cerca que el asignado.
-- **Los demás hallazgos no cambian.** El resto de cifras de este apartado se calcularon sin efecto borde. Varían como mucho en la segunda cifra decimal, salvo la distancia media de los niños al centro más cercano: baja de 994 a 945 m por El Cañaveral.
+- **Los indicadores de acceso de los demás hallazgos apenas cambian:** como mucho en la segunda cifra decimal. Las distancias sí: la del centro más cercano baja donde hay uno en otro municipio (la de los niños, de 994 a 945 m, por El Cañaveral), y con ella sube la distancia de más al centro asignado (más de 500 m de más: de 224 000 a 259 000 personas). Las cifras de distancia de «Acceso por edad», «Acceso según la renta» y «Acceso según la asignación oficial» se actualizaron el 2026-11-26.
 - **La versión de OpenStreetMap también cuenta.** Entre la red del 19 de noviembre y la del 24, algunas secciones del centro cambian hasta 0,8 médicos por 10 000 habitantes (Cuatro Caminos, Castillejos, El Viso), aunque el Gini y la población sin acceso no se mueven. Es una fuente de variación del mismo orden que el efecto borde en las secciones afectadas. La causa no son calles nuevas, sino ediciones del mapa que osmnx convierte en cortes de la red: por ejemplo, una calle marcada con aceras aparte cuyo paso de peatones no está unido a esas aceras (`datos.md`, «Red viaria peatonal»). Por eso los resultados finales tienen que usar una sola versión de la red.
 
 ### Acceso por edad (2026-11-24, [D23](decisiones.md#d23))
 
-Sección 2.4, con el padrón del 1 de octubre de 2026, por sección censal.
+Sección 2.4, con el padrón del 1 de octubre de 2026, por sección censal. Cifras actualizadas el 2026-11-26 con el efecto borde ([D24](decisiones.md#d24)).
 
 | | Menores de 14 | 65 o más | 80 o más | Toda la población |
 |---|---|---|---|---|
 | Personas | 368 946 | 729 341 | 254 063 | 3 535 865 |
 | Acceso frente a la media, 3SFCA gaussiano 1500 m | −4,8 % | +4,7 % | +6,0 % | |
 | Ídem, asignación oficial | −2,5 % | +2,0 % | +2,7 % | |
-| Sin centro a menos de 1500 m | 12,2 % | 4,4 % | 3,6 % | 7,6 % |
-| En secciones bajo-bajo (3SFCA) | 22,2 % | 15,1 % | 14,2 % | 18,0 % |
-| Distancia media al centro más cercano | 994 m | 750 m | 733 m | 844 m |
+| Sin centro a menos de 1500 m | 12,1 % | 4,3 % | 3,6 % | 7,5 % |
+| En secciones bajo-bajo (3SFCA) | 22,3 % | 15,2 % | 14,3 % | 18,1 % |
+| Distancia media al centro más cercano | 945 m | 744 m | 730 m | 820 m |
 
-- **Los niños son el grupo peor servido.** Tienen menos acceso que la media con los 13 indicadores (de −2,5 % a −5,7 %), viven un 18 % más lejos de su centro más cercano y la proporción de niños sin ningún centro a 1500 m (12,2 %; 45 000 menores de 14) es más del doble que la de los mayores.
+- **Los niños son el grupo peor servido.** Tienen menos acceso que la media con los 19 indicadores (de −2,5 % a −5,7 %), viven un 15 % más lejos de su centro más cercano y la proporción de niños sin ningún centro a 1500 m (12,1 %; 45 000 menores de 14) es más del doble que la de los mayores.
 - **Se concentran en los barrios nuevos sin centro.** Los barrios con más niños sin acceso son Valdefuentes (con Valdebebas), El Cañaveral, Ensanche de Vallecas, El Goloso y Mirasierra. Allí entre el 17 % y el 24 % de la población sin acceso tiene menos de 14 años, frente al 10,4 % del conjunto de la ciudad. Los equipamientos llegan después que las familias jóvenes.
 - **Los mayores están algo mejor que la media.** Tienen entre un 2 % y un 8 % más de acceso según el indicador, viven más cerca de un centro y hay menos sin acceso. Se concentran en barrios consolidados y densos, con la red de centros ya hecha.
 - **La desventaja de los niños no es grande en médicos por habitante (−5 %), pero sí en distancia y en falta de centro.** Con el 3SFCA, la diferencia de acceso queda amortiguada porque los barrios nuevos tienen poca población compitiendo; lo que les falta es tener un centro cerca.
@@ -599,26 +599,26 @@ Sección 2.4, con el padrón del 1 de octubre de 2026, por sección censal.
 
 ### Acceso según la renta (2026-11-24, [D22](decisiones.md#d22))
 
-Sección 2.3, con la renta del Atlas del INE de 2024 y el padrón de 2026, por sección censal. Quintiles de población ordenada por la mediana de la renta por unidad de consumo (renta media de cada quintil: 15 540, 19 100, 24 110, 31 162 y 41 598 €).
+Sección 2.3, con la renta del Atlas del INE de 2024 y el padrón de 2026, por sección censal. Quintiles de población ordenada por la mediana de la renta por unidad de consumo (renta media de cada quintil: 15 540, 19 100, 24 110, 31 162 y 41 598 €). Cifras actualizadas el 2026-11-26 con el efecto borde ([D24](decisiones.md#d24)).
 
 | Médicos por 10 000 hab. | 1.º (menos renta) | 2.º | 3.º | 4.º | 5.º (más renta) | 1.º / 5.º | $C$ |
 |---|---|---|---|---|---|---|---|
 | 3SFCA gaussiano, 1500 m | 6,95 | 7,26 | 7,14 | 6,58 | 5,53 | 1,26 | −0,044 |
 | 2SFCA gaussiano, 1500 m | 7,31 | 7,36 | 7,14 | 6,58 | 5,05 | 1,45 | −0,065 |
 | Asignación oficial | 7,03 | 7,02 | 6,75 | 6,58 | 6,07 | 1,16 | −0,029 |
-| Distancia al centro más cercano (m) | 715 | 798 | 795 | 866 | 1053 | | +0,077 |
-| Distancia de más al centro asignado (m) | 63 | 93 | 96 | 104 | 130 | | +0,126 |
+| Distancia al centro más cercano (m) | 715 | 763 | 789 | 790 | 1051 | | +0,074 |
+| Distancia de más al centro asignado (m) | 63 | 128 | 102 | 180 | 134 | | +0,135 |
 
-- **El acceso a la atención primaria pública no es peor para la población con menos renta; es algo mejor.** El índice de concentración es negativo en los 13 indicadores (de −0,029 a −0,066) y con las dos medidas de renta (con la renta neta media por persona, −0,041 para el 3SFCA). El quinto con menos renta tiene entre un 16 % (oficial) y un 45 % (2SFCA) más médicos por habitante a su alcance que el quinto con más (26 % con el 3SFCA). La correlación de rangos con la renta es negativa en todos los casos (de −0,09 a −0,34).
+- **El acceso a la atención primaria pública no es peor para la población con menos renta; es algo mejor.** El índice de concentración es negativo en los 19 indicadores (de −0,029 a −0,066) y con las dos medidas de renta (con la renta neta media por persona, −0,041 para el 3SFCA). El quinto con menos renta tiene entre un 16 % (oficial) y un 45 % (2SFCA) más médicos por habitante a su alcance que el quinto con más (26 % con el 3SFCA). La correlación de rangos con la renta es negativa en todos los casos (de −0,10 a −0,34).
 - **El efecto es pequeño frente a la desigualdad total.** $|C| \approx 0{,}04$ frente a un Gini de 0,28: la renta explica una parte pequeña de las diferencias de acceso, que son sobre todo geográficas.
 - **No es una línea recta.** Con el 3SFCA, el máximo está en los quintiles 2.º y 3.º; la caída fuerte es en el 5.º.
-- **El quinto más rico vive más lejos de su centro y más disperso.** Su distancia media al más cercano es un 47 % mayor (1053 m frente a 715 m) y su densidad ponderada, la mitad (21 500 frente a 44 300 hab./km²). Con 1500 m a pie, 114 000 personas del 5.º quintil no tienen ningún centro a su alcance, frente a 21 000 del 1.º. También le toca más a menudo un centro asignado que no es el más cercano (el 10 % recorre más de 500 m de más, frente al 2,9 % del 1.º). Coincide con lo visto en Salamanca (bolsa bajo-bajo con el 3SFCA).
+- **El quinto más rico vive más lejos de su centro y más disperso.** Su distancia media al más cercano es un 47 % mayor (1051 m frente a 715 m) y su densidad ponderada, la mitad (21 500 frente a 44 300 hab./km²). Con 1500 m a pie, 114 000 personas del 5.º quintil no tienen ningún centro a su alcance, frente a 21 000 del 1.º. También le toca más a menudo un centro asignado que no es el más cercano: el 10 % recorre más de 500 m de más, frente al 2,9 % del 1.º. Con la distancia de más, el máximo no está en el 5.º quintil sino en el 4.º (11 % por encima de 500 m; 180 m de media), casi todo por El Cañaveral: con el efecto borde, su centro más cercano está en Coslada (hallazgo «Efecto borde»). Coincide con lo visto en Salamanca (bolsa bajo-bajo con el 3SFCA).
 - **Interpretación, con cautela.** Dos explicaciones posibles, que estos datos no distinguen:
   - la red pública se ha planificado con más densidad donde vive más población de rentas bajas y medias, y donde más se usa;
   - la población con más renta usa más la sanidad privada (mutualidades y seguros), así que su demanda real de la pública es menor que la que supone el modelo, que cuenta a todos los empadronados.
 
   En el segundo caso, el menor acceso medido en los barrios ricos sería en parte un artefacto. Separar las dos explicaciones necesitaría datos de aseguramiento privado por zona, que no tenemos.
-- **Cautelas de los datos.** La relación es ecológica (renta de la sección, no de cada persona), con su significación comprobada después por bootstrap (hallazgo de [D28](decisiones.md#d28)), y el INE recorta las rentas más altas: unas 100 secciones (154 000 personas, sobre todo en Chamartín, Salamanca, Chamberí y Moncloa-Aravaca) comparten el valor máximo. Como solo se usa el orden y todas caen en el 5.º quintil, el recorte no cambia los quintiles y apenas afecta a $C$.
+- **Cautelas de los datos.** La relación es ecológica (renta de la sección, no de cada persona), con su significación comprobada después por bootstrap (hallazgo de [D28](decisiones.md#d28)), y el INE recorta las rentas más altas: 87 secciones (152 000 personas, sobre todo en Chamartín, Salamanca, Chamberí y Moncloa-Aravaca) comparten el valor máximo de la mediana. Como solo se usa el orden y todas caen en el 5.º quintil, el recorte no cambia los quintiles y apenas afecta a $C$.
 
 ### Acceso según la asignación oficial (2026-11-24, [D21](decisiones.md#d21))
 
@@ -633,7 +633,7 @@ Indicador de la sección 1.8, con la tabla zona–centro. 37 510 personas (1,1 %
 - **Dentro de la organización oficial, los médicos están bastante bien repartidos.** El Gini por sección es 0,110, menos de la mitad que con el 3SFCA (0,281). Confirma lo que adelantaba la validación: la plantilla se dimensiona según la población asignada, y casi toda la desigualdad que mide el 3SFCA viene de la geografía (dónde están los centros respecto a la población), no del número de médicos por paciente. Aun así, entre el 5 % peor y el 5 % mejor servido hay el doble de médicos por habitante (4,3 frente a 8,7). La diferencia con la validación (variación del 15 %) se explica porque aquí la población es la del padrón y allí la de tarjeta sanitaria.
 - **Los dos indicadores miden cosas distintas.** Su correlación de rangos por sección es solo 0,21. Uno dice cuántos médicos hay por persona en tu centro; el otro, cuánta oferta tienes cerca compitiendo con tus vecinos. Hay que presentarlos juntos.
 - **El I de Moran por sección está inflado por construcción.** Todas las secciones de un grupo tienen el mismo valor, así que son vecinas parecidas por definición. El I por barrio (0,203, significativo) es más informativo: los barrios con pocos médicos por persona asignada tienden a estar juntos, a diferencia de lo que pasa con el 3SFCA.
-- **Distancia de más por la frontera de la zona.** El 26 % de la población tiene asignado un centro que no es el más cercano; para el 13,2 % la diferencia supera los 250 m, para el 6,3 % (224 000 personas) los 500 m y para el 1,8 % (63 000) 1 km. La mediana, ponderada por población, es de 734 m al centro asignado frente a 682 m al más cercano. Donde más población recorre más de 500 m de más: Lucero (Latina), El Goloso (Fuencarral), Marroquina (Moratalaz), Valdefuentes (Hortaleza), El Salvador (San Blas), Bellas Vistas (Tetuán) y Butarque (Villaverde). Son candidatos a revisar en una reasignación, aunque parte puede ser un artefacto de la tabla o de límites de 2021 desactualizados (Butarque tiene centro nuevo desde entonces).
+- **Distancia de más por la frontera de la zona.** Cifras actualizadas el 2026-11-26 con el efecto borde, que cuenta como «más cercano» también un centro de otro municipio. El 27 % de la población tiene asignado un centro que no es el más cercano; para el 14,3 % la diferencia supera los 250 m, para el 7,3 % (259 000 personas) los 500 m y para el 2,7 % (95 000) 1 km. La mediana, ponderada por población, es de 734 m al centro asignado frente a 682 m al más cercano. Donde más población recorre más de 500 m de más: El Cañaveral (Vicálvaro, por Coslada), Lucero (Latina), El Goloso (Fuencarral), Marroquina (Moratalaz), Butarque (Villaverde, por Getafe), Valdefuentes (Hortaleza), El Salvador (San Blas) y Bellas Vistas (Tetuán). Son candidatos a revisar en una reasignación, aunque parte puede ser un artefacto de la tabla o de límites de 2021 desactualizados (Butarque tiene centro nuevo desde entonces).
 
 ### Con 3SFCA como indicador principal (2026-11-24, [D20](decisiones.md#d20))
 

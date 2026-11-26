@@ -119,7 +119,7 @@ Porque la tabla zona–centro se construyó en parte con ese mismo dato (evidenc
 
 <details><summary>¿Qué diferencia hay entre «sin acceso» en el 2SFCA y en el 3SFCA?</summary>
 
-Ninguna: estar sin acceso depende solo de si tienes algún centro a menos de $d_0$, no de cómo se reparte la demanda. Por eso es un 7,6 % en los dos.
+Ninguna: estar sin acceso depende solo de si tienes algún centro a menos de $d_0$, no de cómo se reparte la demanda. Por eso es el mismo porcentaje en los dos (un 7,5 % con el efecto borde).
 </details>
 
 ---
@@ -144,7 +144,7 @@ Se ordena a la población de la sección más pobre a la más rica y se mira có
 - **Significación por bootstrap por barrios** ([D28](decisiones.md#d28)). El error típico habitual sería falsamente preciso, porque el acceso y la renta están autocorrelacionados en el espacio. Por eso se remuestrean barrios enteros, no secciones: intervalo de $C$ de −0,071 a −0,019, $p < 0{,}001$. Sale significativo con todos los indicadores.
 
 ### Edad
-El cociente entre el acceso medio de un grupo y el de toda la población ([D23](decisiones.md#d23)). **Los niños son el grupo peor servido:** −4,8 % de acceso, y un 12,2 % sin centro a 1500 m, frente al 7,6 % general. Viven en los barrios nuevos (Valdebebas, El Cañaveral, Ensanche de Vallecas), donde los equipamientos llegan después que las familias.
+El cociente entre el acceso medio de un grupo y el de toda la población ([D23](decisiones.md#d23)). **Los niños son el grupo peor servido:** −4,8 % de acceso, y un 12,1 % sin centro a 1500 m, frente al 7,5 % general. Viven en los barrios nuevos (Valdebebas, El Cañaveral, Ensanche de Vallecas), donde los equipamientos llegan después que las familias.
 
 ### Preguntas de defensa
 
