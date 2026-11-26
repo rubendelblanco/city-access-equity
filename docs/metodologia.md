@@ -231,6 +231,31 @@ El peso de selección $G$ no cambia, porque depende solo de las distancias. $A_i
 - **Solo la edad.** No se tienen en cuenta el sexo ni la morbilidad.
 - **Oferta conjunta.** Los médicos de familia y los pediatras siguen sumados frente a toda la demanda; separarlos es otra extensión (sección 2.4).
 
+### 1.11 Umbral de captación $d_0$ ([D29](decisiones.md#d29))
+
+$d_0$ es la mayor distancia a la que un centro se considera accesible. No es la distancia ideal a un centro, sino la mayor que se considera razonable recorrer: con el decaimiento gaussiano (sección 1.2), dentro del umbral el peso ya baja con la distancia.
+
+**Umbral principal: 1500 m a pie por la red de calles.** A 4,5 km/h son unos 20 minutos, y unos 25 a 3,6 km/h, un ritmo más propio de personas mayores (la velocidad cómoda al andar baja con la edad; Bohannon y Andrews, 2011). Se calculan también 1000 y 2000 m, con los dos decaimientos, como análisis de sensibilidad.
+
+**Por qué 1500 m.** Ninguna norma fija un umbral para este tipo de modelo. Se apoya en cinco argumentos, de la normativa a los propios datos:
+
+1. **La normativa sanitaria da una cota superior.** El Real Decreto 137/1984 sobre estructuras básicas de salud solo fija un tiempo: en las zonas de varios municipios, el municipio cabecera no debe estar a más de treinta minutos del resto «con los medios habituales de locomoción» (art. 1.3). Está pensado para zonas rurales y para cualquier medio de transporte, así que es una cota generosa. 1500 m a pie quedan por debajo incluso a ritmo lento.
+2. **Los estándares urbanísticos marcan la proximidad deseable, no un umbral.** El *Sistema de indicadores y condicionantes para ciudades grandes y medianas* (Agencia de Ecología Urbana de Barcelona, para los ministerios de Medio Ambiente y de Fomento) pide que los centros de salud estén a menos de 600 m (unos 10 minutos). El manual andaluz de estándares urbanísticos para la salud (Madrid Verdugo y Moya Ruano, 2023) recoge el mismo valor, y Gutiérrez Puebla y otros (2002) lo usaron para Madrid. Pero en Madrid solo el 41 % de la población tiene un centro a menos de 600 m. Como umbral, dejaría sin acceso a la mayoría y mediría si se cumple el estándar, no el acceso. Se refleja de otra forma: con el gaussiano de 1500 m, un centro a 600 m pesa 0,80, y uno a 1200 m, 0,30.
+3. **El estudio municipal de la ciudad de 15 minutos** (Ayuntamiento de Madrid, 2023) toma 15 minutos como 1,2 km por el trazado real de las calles, con la velocidad media de personas de distintas edades. Según el estudio, el 87,7 % de la población llega a pie a un centro de salud en ese tiempo. Con las distancias de este trabajo sale el 87,2 %: además de dar una referencia de distancia, **valida de forma independiente la red y el cálculo de distancias**. El umbral de 1000 m de la sensibilidad corresponde a esa idea de 15 minutos.
+4. **La propia organización del sistema.** Con la asignación oficial (sección 1.8), el 89 % de la población tiene su centro asignado a menos de 1500 m, y el percentil 90 de la distancia es de 1563 m. El sistema ya espera que 9 de cada 10 personas recorran hasta 1,5 km. Un umbral menor declararía sin acceso a gente que va a su centro asignado.
+5. **La validación** (sección 1.6, [D19](decisiones.md#d19)) ajusta mejor con 1500 y 2000 m que con 1000 m: con umbrales cortos, los centros pierden demanda que de verdad atienden.
+
+**Por qué no 2000 m**, aunque ajuste algo mejor en la validación (0,61 frente a 0,58): son 27 minutos a 4,5 km/h y más de media hora a ritmo lento, ya en el límite de la normativa. Además, 1500 m ya cubren casi el percentil 90 de la distancia al centro asignado. Las conclusiones cualitativas (dónde falta acceso, quién está peor, signo de la relación con la renta) se mantienen con los tres umbrales, pero las magnitudes cambian (el Gini por sección va de 0,48 con 1000 m a 0,20 con 2000 m), así que se dan siempre los tres.
+
+**A pie, no en transporte público.** Para la atención primaria en ciudad se mide andando: el sistema está organizado para que casi todos tengan su centro a una distancia que se puede recorrer a pie (argumento 4), y el transporte público apenas acorta recorridos de 1 a 2 km. El transporte público queda para los hospitales (pregunta abierta 8).
+
+**Se calcula** en el pipeline: el reparto de la distancia al centro más cercano y al asignado, con estas distancias de referencia, se guarda en el resumen (`distance_profile`).
+
+**Límites:**
+- **Distancia, no tiempo.** No se tienen en cuenta pendientes, semáforos ni esperas.
+- **Una sola velocidad para todos.** Los tiempos citados son orientativos.
+- **No hay datos de cuánto se anda realmente** hasta el centro de salud en Madrid. El argumento 4 mide la distancia al centro asignado, no la que la gente recorre ni el medio que usa.
+
 ---
 
 ## 2. Desigualdad
@@ -742,7 +767,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 
 1. ~~**Asignación administrativa frente a libre elección.**~~ *Resuelta: se calculan y comparan los dos ([D21](decisiones.md#d21), sección 1.8).* En Madrid, cada residente tiene asignado un centro de salud según su *zona básica de salud*. El 2SFCA supone que la población puede ir a cualquier centro dentro del umbral. Hay que decidir si se modela el acceso «potencial» (2SFCA), el «real» (por asignación) o los dos y se comparan; compararlos podría ser una aportación interesante.
 2. ~~**Capacidad $S_j$:** ¿hay datos de profesionales o consultas por centro, o se toma $S_j = 1$?~~ **Resuelta:** plazas de medicina de familia y pediatría de la plantilla orgánica (sección 1.5 y [D17](decisiones.md#d17)).
-3. **Umbral $d_0$:** ¿qué distancia o tiempo (a pie o en transporte público)? Habrá que justificarlo con bibliografía o normativa y hacer un análisis de sensibilidad. *En parte resuelta: el análisis de sensibilidad (1000, 1500 y 2000 m, binario y gaussiano) ya se calcula ([D14](decisiones.md#d14)), y la validación ([D19](decisiones.md#d19)) da un criterio empírico para elegir. Falta justificar el umbral con bibliografía o normativa y decidir si se mide en tiempo de transporte público.*
+3. ~~**Umbral $d_0$:** ¿qué distancia o tiempo (a pie o en transporte público)? Habrá que justificarlo con bibliografía o normativa y hacer un análisis de sensibilidad.~~ **Resuelta:** 1500 m a pie, con 1000 y 2000 m como sensibilidad, justificado con la normativa, los estándares urbanísticos, el estudio municipal de los 15 minutos y la distancia al centro asignado (sección 1.11 y [D29](decisiones.md#d29)). El transporte público queda para los hospitales.
 4. ~~**Punto representativo de la zona:** ¿centroide geométrico o ponderado por población?~~ **Resuelta:** demanda en secciones censales y agregación a barrio (sección 1.4 y [D15](decisiones.md#d15)).
 5. ~~**Efecto borde:** los residentes de la periferia pueden usar recursos de municipios vecinos. ¿Se incluyen los recursos cercanos fuera del término municipal?~~ *Resuelta: [D24](decisiones.md#d24), sección 1.9.*
 6. ~~**Demanda ponderada:** ¿población total o ponderada por edad según el tipo de recurso?~~ **Resuelta:** para los centros de salud, un modelo más con la demanda ponderada por la frecuentación de cada grupo de edad (sección 1.10 y [D27](decisiones.md#d27)). Para otros recursos habrá que elegir sus propios pesos.
@@ -779,3 +804,12 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 - Teitz, M. B. y Bart, P. (1968). Heuristic methods for estimating the generalized vertex median of a weighted graph. *Operations Research*.
 - Wagstaff, A., van Doorslaer, E. y Paci, P. (1991). On the measurement of horizontal inequity in the delivery of health care. *Journal of Health Economics*.
 - Wan, N., Zou, B. y Sternberg, T. (2012). A three-step floating catchment area method for analyzing spatial access to health services. *International Journal of Geographical Information Science*.
+
+Umbral de captación (sección 1.11); estas se comprobaron en la fuente el 2026-11-26:
+
+- Agencia de Ecología Urbana de Barcelona (2010). *Sistema de indicadores y condicionantes para ciudades grandes y medianas*. Ministerio de Medio Ambiente y Medio Rural y Marino, Ministerio de Fomento y Red de Redes de Desarrollo Local Sostenible. Indicador «Proximidad de la población a equipamientos públicos», p. 79: centro de salud a menos de 600 m. *(El manual andaluz lo cita como Ministerio de Fomento, 2011: año por confirmar.)*
+- Ayuntamiento de Madrid (2023). *Madrid en 15 minutos* (primera fase), Dirección General de Planificación Estratégica. Nota de prensa del 2 de marzo de 2023 (diario.madrid.es): 15 minutos equivalen a 1,2 km por la red de calles; el 87,7 % llega a un centro de salud. *El informe completo no se ha consultado.*
+- Bohannon, R. W. y Andrews, A. W. (2011). Normal walking speed: a descriptive meta-analysis. *Physiotherapy*, 97(3), 182–189.
+- España. Real Decreto 137/1984, de 11 de enero, sobre Estructuras Básicas de Salud. *BOE* n.º 27, de 1 de febrero de 1984. Art. 1.3.
+- Gutiérrez Puebla, J., Alventosa, C., Redondo, J. C., Paniagua, E. y García Palomares, J. C. (2002). Accesibilidad peatonal a la red sanitaria de asistencia primaria en Madrid. *Anales de Geografía de la Universidad Complutense*, extra 1, 269–280.
+- Madrid Verdugo, E. y Moya Ruano, L. A. (2023). *Manual de estándares urbanísticos para potenciar la salud en nuestras ciudades*. Consejería de Salud y Consumo, Junta de Andalucía. Ficha 2.9, p. 70: equipamientos básicos a menos de 600 m.

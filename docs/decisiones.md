@@ -163,7 +163,7 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - **Capacidad:** $S_j = 1$ para todos los centros, porque no hay datos de capacidad. *Sustituido por [D17](#d17): plazas de medicina de familia y pediatría.*
   - **Punto de demanda:** el centroide de cada barrio, o un punto interior cuando el centroide cae fuera del polígono. *Sustituido por [D15](#d15): centroides de secciones censales.*
   - **Distancia:** a pie por la red de OpenStreetMap (grafo no dirigido), más la distancia en línea recta desde cada punto a su nodo más cercano. La red cubre el municipio más un margen de 2 km (ampliado a 7 km en [D24](#d24)).
-  - **Umbrales y decaimiento:** se calculan $d_0 \in \{1000, 1500, 2000\}$ m con decaimiento binario y gaussiano. Por defecto se muestra gaussiano con 1500 m (unos 20 minutos andando). El análisis de sensibilidad lo hace la propia interfaz.
+  - **Umbrales y decaimiento:** se calculan $d_0 \in \{1000, 1500, 2000\}$ m con decaimiento binario y gaussiano. Por defecto se muestra gaussiano con 1500 m (unos 20 minutos andando). El análisis de sensibilidad lo hace la propia interfaz. *El umbral se justifica en [D29](#d29).*
   - **Unidades:** centros por cada 10 000 habitantes.
 - **Motivo:** cerrar un prototipo completo de principio a fin con los datos disponibles. Cada punto está ligado a una pregunta abierta de `metodologia.md`.
 - **Alternativas pendientes:** secciones censales como puntos de demanda (ver el hallazgo H1 en `metodologia.md`), capacidad real de los centros, centros de municipios limítrofes.
@@ -410,3 +410,22 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - **Permutaciones que conservan la autocorrelación** (por ejemplo, rotando el mapa de la renta): más difíciles de hacer bien en un municipio de forma irregular.
   - **Distritos como bloques:** solo 21, demasiado pocos para el bootstrap.
 - **Resultado (2026-11-26):** la relación es significativa con todos los indicadores de acceso y las dos medidas de renta. Con el 3SFCA gaussiano de 1500 m, $C = -0{,}044$, con un intervalo de −0,071 a −0,019 y $p < 0{,}001$. Con distritos como bloques sale casi igual; con secciones sueltas, el intervalo sería la mitad de ancho (`metodologia.md`, hallazgos).
+
+<a id="d29"></a>
+
+## D29 · Umbral de captación: 1500 m a pie
+- **Fecha:** 2026-11-26
+- **Estado:** provisional
+- **Resuelve:** la pregunta abierta 3 de `metodologia.md`.
+- **Decisión:** el umbral principal de la atención primaria es 1500 m a pie por la red de calles, unos 20 minutos. Se mantienen 1000 y 2000 m, con los dos decaimientos, como análisis de sensibilidad. No se usa el transporte público para la atención primaria en ciudad. Justificación completa en la sección 1.11 de `metodologia.md`.
+- **Motivo:**
+  - **Normativa:** el Real Decreto 137/1984 solo fija 30 minutos con cualquier medio, entre municipios de una misma zona; 1500 m a pie quedan por debajo.
+  - **Estándares urbanísticos:** 600 m es la proximidad deseable, pero en Madrid solo la cumple el 41 % de la población. Como umbral mediría el estándar, no el acceso.
+  - **Estudio municipal de los 15 minutos (2023):** 1,2 km por la red de calles, con el 87,7 % de la población a esa distancia de un centro de salud. Con nuestras distancias sale el 87,2 %, lo que también valida la red.
+  - **Distancia al centro asignado:** el 89 % de la población lo tiene a menos de 1500 m (percentil 90: 1563 m).
+  - **Validación:** 1500 y 2000 m ajustan mejor que 1000 m ([D19](#d19)).
+- **Alternativas descartadas por ahora:**
+  - **600 m (estándar urbanístico):** deja sin acceso a la mayoría.
+  - **2000 m:** ajusta algo mejor en la validación, pero son más de 30 minutos a ritmo lento, y 1500 m ya cubren casi el percentil 90 de la distancia al centro asignado.
+  - **Calibrar $d_0$ con la validación:** el ajuste mejora poco de 1500 a 2000 m, y elegir el umbral solo por ajuste dejaría el indicador sin una interpretación clara.
+  - **Tiempo en transporte público:** apenas acorta recorridos de 1 a 2 km y complica el modelo; queda para los hospitales.

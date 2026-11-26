@@ -100,6 +100,11 @@ PER_POPULATION = 10_000
 # Income relation (section 2.3, D22): income quantile groups, and the distance
 # columns compared across them besides the accessibility indicators.
 INCOME_GROUPS = 5
+# Reference distances compared with the threshold (section 1.11, D29): the
+# urban planning standard (600 m), the municipal 15-minute walk (1200 m) and
+# the thresholds computed; and the percentiles reported.
+DISTANCE_PROFILE_M = (600, 1000, 1200, 1500, 2000)
+DISTANCE_PERCENTILES = (50, 75, 90, 95)
 INCOME_DISTANCES = ("nearest_centre_m", "extra_distance_m")
 # Inference on the income relation (section 2.3, D28): replicates of the
 # bootstrap that resamples whole zones, and the level of its intervals.
@@ -228,6 +233,7 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     summary["age_groups"] = age_groups
     summary["age_weighted_demand"] = age_weighted
     summary["edge"] = edge
+    summary["distance_profile"] = _distance_profile(by_section)
     summary["optimization"] = optimization
     _export_web(by_zone, by_section, supply, summary, web)
     (web / "scenarios_health_centres.json").write_text(json.dumps(scenarios), "utf-8")
@@ -1022,6 +1028,31 @@ def _indicators(df: pd.DataFrame) -> list[str]:
 
 def _column(method: str, decay: str, d0: int) -> str:
     return f"access_{method}_{decay}_{d0}"
+
+
+def _distance_profile(by_section: gpd.GeoDataFrame) -> dict:
+    """Share of the population within each reference distance of its nearest
+    and of its assigned centre, and population-weighted percentiles of both
+    distances: the evidence behind the threshold (section 1.11, D29)."""
+    population = by_section["population"].to_numpy(dtype=float)
+    result = {}
+    for column in ("nearest_centre_m", "assigned_centre_m"):
+        if column not in by_section:
+            continue
+        d = by_section[column].to_numpy(dtype=float)
+        order = np.argsort(d)
+        cumulative = np.cumsum(population[order]) / population.sum()
+        result[column] = {
+            "within": {
+                str(m): round(float(population[d <= m].sum() / population.sum()), 4)
+                for m in DISTANCE_PROFILE_M
+            },
+            "percentiles": {
+                str(q): round(float(d[order][np.searchsorted(cumulative, q / 100)]))
+                for q in DISTANCE_PERCENTILES
+            },
+        }
+    return result
 
 
 def _summary(city_name: str, by_zone, by_section, centres, moran_by_level: dict) -> dict:

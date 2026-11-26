@@ -94,7 +94,14 @@ Se ha hecho: el 3SFCA ponderado por edad (sección 1.10). Los pesos salen de los
 
 <details><summary>¿Por qué 1500 m?</summary>
 
-Unos 20 minutos andando. Ahora mismo es un parámetro con **análisis de sensibilidad** (1000, 1500 y 2000 m, binario y gaussiano), y la validación da un argumento empírico para no bajar de 1500 m: con 1000 m los centros pierden la demanda que de verdad atienden. **Pendiente:** justificarlo con bibliografía o normativa (pregunta abierta 3). Es un punto débil conocido; mejor decirlo tú antes de que te lo pregunten.
+Unos 20 minutos andando ([D29](decisiones.md#d29), sección 1.11). No hay una norma que fije el umbral de este modelo, así que se apoya en cinco argumentos:
+- **Normativa:** el Real Decreto 137/1984 solo pone 30 minutos con cualquier medio de transporte; 1500 m a pie quedan por debajo.
+- **Urbanismo:** el estándar de proximidad es 600 m, pero solo lo cumple el 41 % de Madrid. Es lo deseable, no un umbral de acceso; el decaimiento gaussiano ya premia estar cerca (un centro a 600 m pesa 0,80).
+- **Ayuntamiento:** su estudio de los 15 minutos usa 1,2 km por las calles y da un 87,7 % con centro de salud. Con nuestras distancias sale el 87,2 %, lo que valida la red.
+- **El propio sistema:** el 89 % tiene su centro *asignado* a menos de 1500 m.
+- **La validación** ajusta mejor con 1500 y 2000 m que con 1000 m.
+
+Y se dan siempre los tres umbrales: las conclusiones se mantienen, las magnitudes no.
 </details>
 
 <details><summary>¿Por qué el resultado es tan sensible al umbral?</summary>
@@ -311,7 +318,7 @@ Tiene que ir acorde con cuánto cambia el objetivo entre soluciones vecinas. En 
 
 Mejor sacarlos tú que esperar a que te los saquen:
 
-1. **El umbral de 1500 m** no está justificado con bibliografía (pregunta abierta 3).
+1. **El umbral de 1500 m** se justifica con argumentos indirectos ([D29](decisiones.md#d29)). No hay datos de cuánto anda de verdad la gente hasta su centro, y se usa una sola velocidad para todos.
 2. **Toda la población cuenta como demanda de la sanidad pública**, aunque parte usa seguros privados, sobre todo en los barrios ricos.
 3. **Adultos y niños, juntos:** médicos de familia y pediatras se suman frente a toda la población. La demanda ponderada por edad corrige en parte la diferencia de uso, pero no separa la oferta.
 4. **La inferencia con la renta es por bootstrap por barrios,** que supone barrios independientes; la renta sigue algo autocorrelacionada entre barrios vecinos. La regresión espacial queda como comprobación ([D28](decisiones.md#d28)).

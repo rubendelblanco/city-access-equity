@@ -261,6 +261,14 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
     - Para los resultados finales se usa una sola versión, sin volver a descargarla.
     - Si se actualiza, se repite la comparación de distancias con la anterior antes de dar por buenos los resultados.
 
+### Estudio «Madrid en 15 minutos» (Ayuntamiento de Madrid)
+- **Estado:** referencia de contraste, no se descarga ([D29](decisiones.md#d29))
+- **Qué contiene:** porcentaje de la población que llega a pie en 15 minutos a cada tipo de servicio, entre ellos los centros de salud (87,7 %).
+- **Proveedor:** Ayuntamiento de Madrid, Dirección General de Planificación Estratégica (primera fase, presentada el 2 de marzo de 2023)
+- **URL exacta:** nota de prensa en https://diario.madrid.es/blog/notas-de-prensa/nueve-de-cada-diez-madrilenos-viven-bajo-la-teoria-de-la-ciudad-de-los-15-minutos/ (el informe completo no se ha localizado)
+- **Uso:** contraste independiente del cálculo de distancias. El estudio toma 15 minutos como 1,2 km por la red de calles desde cada portal (154 800 portales). Con nuestra red, el 87,2 % de la población tiene un centro de salud a menos de 1,2 km (`distance_profile` del resumen).
+- **Problemas conocidos:** no se sabe qué lista de centros de salud usa ni si incluye los de municipios vecinos; la población es por portal, no por sección.
+
 ### Transporte público (opcional)
 - **Estado:** candidata
 - **Proveedor:** Consorcio Regional de Transportes de Madrid (GTFS)
