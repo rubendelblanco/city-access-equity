@@ -13,20 +13,28 @@ def weighted_gini(values: ArrayLike, weights: ArrayLike) -> float:
 
     0 means everybody has the same value; values close to 1 mean the total is
     concentrated in a small share of the population.
+
+    Computed in O(n log n) by sorting (section 3.4): with the units in
+    ascending order of A and P_i^< / P_i^> the weight before / after unit i,
+    G = sum_i P_i A_i (P_i^< - P_i^>) / (P^2 mean_A). Ties add nothing to
+    either form, so their order does not matter.
     """
     a = np.asarray(values, dtype=np.float64)
     p = np.asarray(weights, dtype=np.float64)
-    if a.shape != p.shape:
-        raise ValueError("values and weights must have the same shape")
+    if a.shape != p.shape or a.ndim != 1:
+        raise ValueError("values and weights must be 1-D with the same shape")
     if (p < 0).any() or (a < 0).any():
         raise ValueError("values and weights must be non-negative")
-    total = p.sum()
-    mean = (p * a).sum() / total
+    order = np.argsort(a, kind="stable")
+    a, p = a[order], p[order]
+    cumulative = np.cumsum(p)
+    total = cumulative[-1]
+    mean = (p @ a) / total
     if mean == 0:
         return 0.0
-    # O(n^2) is fine for the number of zones we handle (hundreds to thousands).
-    diffs = np.abs(a[:, None] - a[None, :])
-    return float((p[:, None] * p[None, :] * diffs).sum() / (2 * total**2 * mean))
+    before = cumulative - p
+    after = total - cumulative
+    return float((p * a) @ (before - after) / (total**2 * mean))
 
 
 def _check_weighted(values: ArrayLike, weights: ArrayLike) -> tuple[NDArray, NDArray]:

@@ -34,6 +34,7 @@
   }
   const METHOD_LABELS: Record<Method, string> = {
     '3sfca': 'Con competencia entre centros (3SFCA)',
+    '3sfca_age': 'Con competencia y demanda por edad (los mayores cuentan más)',
     '2sfca': 'Clásico, sin competencia (2SFCA)',
     official: 'Según la zona básica asignada (oficial)',
   }
@@ -51,6 +52,7 @@
   const LOCATION_LABELS: Record<LocationModel, string> = {
     coverage: 'Que más gente tenga un centro cerca',
     distance: 'Que se camine menos en total',
+    equity: 'Que el acceso quede lo más igualado posible',
   }
   // Remembers that this browser has already seen the story (a convenience only).
   const STORY_SEEN_KEY = `story-seen-${CITY}`
@@ -201,6 +203,7 @@
   )
 
   const format = new Intl.NumberFormat('es-ES')
+  const formatWeight = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 })
   const formatGini = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
   const formatPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
   const formatSigned = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3, signDisplay: 'exceptZero' })
@@ -255,6 +258,12 @@
             Cada uno con {format.format(optimization.new_centre_capacity)} médicos, la plantilla típica. Los centros actuales
             no se tocan.
           </p>
+          {#if locationModel === 'equity'}
+            <p class="hint">
+              Busca el menor Gini con heurísticas (búsqueda local y recocido simulado), así que no se garantiza que sea la mejor
+              solución posible.
+            </p>
+          {/if}
         </fieldset>
         <dl class="key">
           <dt>Sin ningún centro a {format.format(optimization.threshold_m)} m</dt>
@@ -277,6 +286,14 @@
         {#each Object.entries(METHOD_LABELS) as [key, label] (key)}
           <label><input type="radio" bind:group={method} value={key} /> {label}</label>
         {/each}
+        {#if method === '3sfca_age' && data?.summary.age_weighted_demand}
+          {@const groups = data.summary.age_weighted_demand.groups}
+          <p class="hint">
+            Cada persona cuenta según lo que va al médico su grupo de edad: un mayor de {groups.older.first_age} años,
+            {formatWeight.format(groups.older.weight)} veces la media; un adulto, {formatWeight.format(groups.adults.weight)};
+            un niño, {formatWeight.format(groups.children.weight)}. Los valores son médicos por 10 000 habitantes equivalentes.
+          </p>
+        {/if}
       </fieldset>
 
       <fieldset disabled={method === 'official' || scenarioMode}>
@@ -342,6 +359,9 @@
             Correlación de rangos entre la demanda de cada modelo y la población asignada a cada centro, con esta
             distancia y este peso:
             {s.validation.indicators[indicatorKey('3sfca', decay, threshold)]?.demand.spearman.toFixed(2)} con competencia (3SFCA) ·
+            {#if s.validation.indicators[indicatorKey('3sfca_age', decay, threshold)]}
+              {s.validation.indicators[indicatorKey('3sfca_age', decay, threshold)].demand.spearman.toFixed(2)} con demanda por edad ·
+            {/if}
             {s.validation.indicators[indicatorKey('2sfca', decay, threshold)]?.demand.spearman.toFixed(2)} clásico (2SFCA) ·
             {s.validation.nearest.spearman.toFixed(2)} asignando cada sección a su centro más cercano
             <small>({s.validation.centres} centros con dato del SERMAS)</small>

@@ -4,7 +4,7 @@ import type { FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson'
 export type Decay = 'binary' | 'gaussian'
 /** Accessibility model: 3SFCA (main), classic 2SFCA (comparison, D20) or the
  * official health zone assignment, which has no decay or threshold (D21). */
-export type Method = '3sfca' | '2sfca' | 'official'
+export type Method = '3sfca' | '3sfca_age' | '2sfca' | 'official'
 /** Spatial unit shown on the map: neighbourhoods or census sections (D15). */
 export type Unit = 'zones' | 'sections'
 /** What the map colours: the accessibility index, its LISA clusters (D16) or the
@@ -131,6 +131,17 @@ export interface AgeGroups {
   groups: Record<string, AgeGroup>
 }
 
+/** Visit rates and demand weights of each age group (section 1.10, D27). */
+export interface AgeWeightedDemand {
+  facilities: number
+  r_squared: number
+  groups: Record<
+    'children' | 'adults' | 'older',
+    { first_age: number; last_age: number | null; population: number; visit_rate: number; weight: number }
+  >
+  under_18_weight: number
+}
+
 export interface Summary {
   city: string
   resource: string
@@ -158,12 +169,25 @@ export interface Summary {
   age_groups: AgeGroups | null
   // What the neighbouring municipalities add (section 1.9, D24); null if nothing
   edge: EdgeEffect | null
+  age_weighted_demand?: AgeWeightedDemand | null
   // Location of new centres (sections 3.0-3.3, D25); null if not computed
   optimization?: Optimization | null
 }
 
-// Location models (section 3): coverage = MCLP, distance = p-median
-export type LocationModel = 'coverage' | 'distance'
+// Location models (section 3): coverage = MCLP, distance = p-median,
+// equity = lowest Gini of the accessibility (section 3.4, heuristics)
+export type LocationModel = 'coverage' | 'distance' | 'equity'
+
+// One heuristic's result for the equity objective
+export interface HeuristicRun {
+  gini: number
+  seconds: number
+  evaluations: number
+  // Whether it found the reported (best) sites
+  same_sites: boolean
+  // Simulated annealing: best Gini of each seed
+  seeds?: number[]
+}
 
 export interface LocationSite {
   section_id: string
@@ -199,6 +223,9 @@ export interface LocationSolution extends NetworkMetrics {
   gain: number
   seconds: number
   greedy: { gain: number; gap: number; seconds: number; same_sites: boolean }
+  // Equity objective only: which heuristic found the reported sites, and each one's result
+  best_method?: 'local_search' | 'annealing'
+  methods?: Record<'greedy' | 'local_search' | 'annealing', HeuristicRun>
   sites: LocationSite[]
 }
 
@@ -250,7 +277,10 @@ export function indicatorKey(method: Method, decay: Decay, threshold: number): s
 /** Parse an indicator key such as `access_3sfca_gaussian_1500`. */
 export function parseIndicator(key: string): { method: Method; decay: Decay; threshold: number } {
   if (key === 'access_official') return { method: 'official', decay: 'gaussian', threshold: 1500 }
-  const [, method, decay, threshold] = key.split('_')
+  // The method may contain underscores (`3sfca_age`); decay and threshold are the last two parts.
+  const match = /^access_(.+)_([a-z]+)_(\d+)$/.exec(key)
+  if (!match) throw new Error(`Unexpected indicator key: ${key}`)
+  const [, method, decay, threshold] = match
   return { method: method as Method, decay: decay as Decay, threshold: Number(threshold) }
 }
 

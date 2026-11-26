@@ -121,7 +121,7 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Notas:** los totales de la comunidad (4 267 médicos de familia, 1 030 pediatras) son mayores que la suma por centros porque incluyen puestos fuera de los centros (apoyo, atención domiciliaria).
 
 ### Observatorio de Resultados de Atención Primaria (SERMAS)
-- **Estado:** en uso (validación del modelo, [D19](decisiones.md#d19))
+- **Estado:** en uso (validación del modelo, [D19](decisiones.md#d19); pesos de la demanda por edad, [D27](decisiones.md#d27))
 - **Qué contiene:** indicadores anuales por centro de salud (269 centros, 2014–2025):
   - población asignada por tramos de edad;
   - consultas anuales y presión asistencial ajustada (consultas por profesional y día efectivo), separadas en medicina de familia, pediatría y enfermería;
@@ -133,9 +133,11 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Granularidad / cobertura:** centro de salud; toda la Comunidad de Madrid.
 - **Usos previstos ([D17](decisiones.md#d17)):** validar el modelo comparando la población asignada de cada centro con la demanda que le atribuye el 2SFCA, y estimar la actividad ejercida (consultas ÷ presión asistencial).
 - **Qué se usa:** la población asignada de cada centro, como suma de los tramos 0–2, 3–6, 7–13, 14–64 y 65 o más años (el tramo de 75 o más ya está dentro del de 65 o más). Se guarda como `primary_care_results.csv`.
+  - Para la demanda ponderada por edad ([D27](decisiones.md#d27)): la población asignada en tres grupos (0 a 13, 14 a 64 y 65 o más) y las consultas anuales de pediatría y de medicina de familia, de todos los centros de la Comunidad que tienen los siete datos (261).
 - **Problemas conocidos:**
   - Nombres con el prefijo «C.S.» y variantes respecto al fichero municipal: 123 de 129 coinciden tras normalizar; otros 5 se cruzan con una tabla de equivalencias (`ASSIGNED_POPULATION_NAME_ALIASES`; Artilleros figura como «Vicálvaro-Artilleros» y Doctor Castroviejo como «Dr. Castroviejo»). El centro de Butarque no aparece y queda sin dato.
-  - La columna de valores mezcla recuentos con punto de miles («1.832») y porcentajes con coma decimal («77,23%»), así que se lee como texto y solo se convierten las filas de población, comprobando su formato.
+  - La columna de valores mezcla recuentos con punto de miles («1.832») y porcentajes con coma decimal («77,23%»), así que se lee como texto y solo se convierten las filas de población y de consultas, comprobando su formato.
+  - No todos los centros tienen todos los indicadores: para estimar la frecuentación se usan los que tienen los siete.
   - El nombre de la columna de valores lleva el año («Resultado 2025»), y la URL también: al cambiar de año hay que actualizar la configuración.
   - La población asignada de los 128 centros suma 3 476 819 personas, el 98,3 % del padrón; la diferencia se explica por Butarque, por residentes asignados a centros de otros municipios y por la distinta fecha de referencia.
 
@@ -200,14 +202,14 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Notas:** el año del seccionado tiene que coincidir con el de la población (Atlas de Distribución de Renta de 2024), para que los códigos casen.
 
 ### Población por sección censal del INE (Atlas de Distribución de Renta, indicadores demográficos)
-- **Estado:** en uso (población de las secciones de fuera del municipio, [D24](decisiones.md#d24))
+- **Estado:** en uso (población de las secciones de fuera del municipio, [D24](decisiones.md#d24), y su estructura por edad, [D27](decisiones.md#d27))
 - **Qué contiene:** por sección censal, de 2015 a 2024: población, edad media, porcentaje de menores de 18 y de mayores de 65, tamaño medio del hogar, porcentaje de hogares unipersonales y de población española.
 - **Proveedor:** INE, Atlas de Distribución de Renta de los Hogares, tabla 31105 «Indicadores demográficos» de la provincia de Madrid
 - **URL exacta del dataset:** https://www.ine.es/jaxiT3/files/t/es/csv_bdsc/31105.csv
 - **Formato:** el mismo que el de la renta (CSV largo separado por `;`, punto de miles, «.» o vacío sin dato). Los porcentajes y medias usan coma decimal.
 - **Licencia:** como el resto del INE
 - **Script:** `sources/ine.py` y `sources/madrid.py` (`load_neighbour_sections`)
-- **Qué se usa:** solo el indicador «Población», del último año con dato para todas las secciones de la banda.
+- **Qué se usa:** los indicadores «Población», «Porcentaje de población menor de 18 años» y «Porcentaje de población de 65 y más años» (este último para la demanda ponderada por edad, [D27](decisiones.md#d27)), del último año con dato para todas las secciones de la banda.
 - **Notas:** dentro del municipio sirvió para comprobar que el seccionado del Atlas coincide con el municipal (ficha de la renta).
 
 ### Equipamientos municipales (juntas de distrito, bibliotecas, polideportivos…)

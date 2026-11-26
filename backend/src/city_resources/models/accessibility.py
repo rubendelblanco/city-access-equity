@@ -1,6 +1,7 @@
 """Two-step floating catchment area (2SFCA) accessibility.
 
-Implements section 1 (1.1-1.4 and 1.7) of docs/metodologia.md. Pure functions on arrays:
+Implements section 1 (1.1-1.4 and 1.7) of docs/metodologia.md, and the fast
+evaluation of the 3SFCA with new facilities used in section 3.4. Pure functions on arrays:
 no I/O, no geometry, no knowledge of the city.
 
 Notation (as in the methodology):
@@ -17,6 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy import sparse
 
 type Decay = Callable[[NDArray[np.float64], float], NDArray[np.float64]]
 
@@ -101,6 +103,72 @@ def three_step_fca(
     return AccessibilityResult(
         accessibility=gw @ ratio, supply_ratio=ratio, catchment_demand=catchment_demand
     )
+
+
+class ExpansionThreeStepFCA:
+    """3SFCA after opening some candidate facilities, evaluated fast (section 3.4).
+
+    Same result as `three_step_fca` on the existing facilities plus the
+    opened candidates, each with capacity `candidate_supply`, but written with
+    Q_kj = W(d_kj)^2 and rho_k = sum_l W(d_kl), since G_kj W(d_kj) = Q_kj / rho_k:
+
+        D_j = sum_k P_k Q_kj / rho_k,   R_j = S_j / D_j,   A_i = sum_j Q_ij R_j / rho_i
+
+    Q is sparse, and opening candidate c only adds its column of Q and
+    W(d_kc) to rho_k, so each evaluation is a few sparse products.
+    """
+
+    def __init__(
+        self,
+        demand: ArrayLike,
+        supply: ArrayLike,
+        distances: ArrayLike,
+        candidate_distances: ArrayLike,
+        candidate_supply: float,
+        d0: float,
+        decay: Decay = gaussian_decay,
+    ) -> None:
+        p, s, d = _validate(demand, supply, distances, d0)
+        dc = np.asarray(candidate_distances, dtype=np.float64)
+        if dc.ndim != 2 or dc.shape[0] != p.size:
+            raise ValueError(f"candidate distances must have {p.size} rows, got {dc.shape}")
+        if (dc < 0).any() or np.isnan(dc).any() or candidate_supply < 0:
+            raise ValueError("candidate distances and supply must be non-negative")
+        w = decay(d, d0)
+        wc = decay(dc, d0)
+        self._p, self._s, self._s_new = p, s, float(candidate_supply)
+        self._reach = w.sum(axis=1)
+        self._q = sparse.csr_array(w * w)
+        self._q_t = self._q.T.tocsr()
+        self._wc = sparse.csc_array(wc)
+        self._qc = sparse.csc_array(wc * wc)
+        self.candidates = dc.shape[1]
+
+    def accessibility(self, opened: ArrayLike) -> NDArray[np.float64]:
+        """A_i (n,) with the candidates `opened` (indices, no repeats) open."""
+        opened = np.asarray(opened, dtype=np.int64)
+        if opened.size and (
+            np.unique(opened).size != opened.size
+            or opened.min() < 0
+            or opened.max() >= self.candidates
+        ):
+            raise ValueError("opened must be distinct candidate indices")
+        reach = self._reach.copy()
+        if opened.size:
+            reach += self._wc[:, opened].sum(axis=1)
+            q_new = self._qc[:, opened]
+        inv = np.divide(1.0, reach, out=np.zeros_like(reach), where=reach > 0)
+        x = self._p * inv
+        demand = self._q_t @ x
+        ratio = np.divide(self._s, demand, out=np.zeros_like(demand), where=demand > 0)
+        total = self._q @ ratio
+        if opened.size:
+            demand_new = q_new.T @ x
+            ratio_new = np.divide(
+                self._s_new, demand_new, out=np.zeros_like(demand_new), where=demand_new > 0
+            )
+            total = total + q_new @ ratio_new
+        return inv * total
 
 
 def _validate(

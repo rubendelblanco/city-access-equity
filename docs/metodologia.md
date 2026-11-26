@@ -186,6 +186,51 @@ Así, se incluyen los centros públicos de atención primaria a menos de $3\bar{
 
 **Datos de fuera.** Los centros salen del registro de centros sanitarios de la Comunidad de Madrid (ubicación) y de la plantilla del SERMAS (médicos); las secciones y su población, del INE (`datos.md`). La población de fuera es de 2024, y la del municipio, del padrón de 2026.
 
+### 1.10 Demanda ponderada por edad ([D27](decisiones.md#d27))
+
+Los modelos anteriores cuentan a cada habitante como una unidad de demanda. Pero no todos van igual al médico: un mayor de 65 años genera unas dos veces más consultas de medicina de familia que un adulto joven. Esta variante sustituye la población de cada sección por su **demanda ponderada por edad**.
+
+**Grupos y frecuentación.** Se usan tres grupos de edad $g$: de 0 a 13 años (los que atiende pediatría), de 14 a 64 y de 65 o más. $f_g$ es el número de consultas al año por persona del grupo. Se estima con el Observatorio de Resultados del SERMAS, que da para cada centro $j$ de la Comunidad su población asignada por tramos de edad, $N_{jg}$, y sus consultas anuales de pediatría, $C_j^{\text{ped}}$, y de medicina de familia, $C_j^{\text{mf}}$:
+
+- **Niños.** Las consultas de pediatría son todas de menores de 14 años, así que $f_{0\text{–}13} = \sum_j C_j^{\text{ped}} / \sum_j N_{j,0\text{–}13}$.
+- **Adultos y mayores.** El Observatorio no separa las consultas de medicina de familia por edad. Se estiman por mínimos cuadrados no negativos, sin término independiente, con todos los centros de la Comunidad:
+
+  $$(f_{14\text{–}64},\, f_{65+}) = \arg\min_{f \ge 0} \sum_j \big( C_j^{\text{mf}} - f_{14\text{–}64}\, N_{j,14\text{–}64} - f_{65+}\, N_{j,65+} \big)^2$$
+
+  La frecuentación de cada grupo sale de cómo cambian las consultas entre centros con más o menos mayores.
+
+**Pesos.** Se normalizan para que la demanda total del municipio sea su población:
+
+$$w_g = \frac{f_g}{\bar{f}}, \qquad \bar{f} = \frac{\sum_g f_g P_g}{P}, \qquad \tilde{P}_i = \sum_g w_g\, P_{ig}$$
+
+donde $P_g$ es la población del municipio en el grupo $g$ y $P_{ig}$, la de la sección $i$. Así $\sum_i \tilde{P}_i = P$ en el municipio, y $\tilde{P}_i$ se lee en **habitantes equivalentes**: una sección de mayores tiene más habitantes equivalentes que personas.
+
+**Secciones de fuera del municipio** (sección 1.9). El INE solo da el porcentaje de menores de 18 años, $s_k^{<18}$, y de 65 o más, $s_k^{65+}$. El peso del grupo de menores de 18 años, que mezcla pediatría (0 a 13) y adultos (14 a 17), se toma de la composición del municipio:
+
+$$w_{<18} = \frac{w_{0\text{–}13}\, P_{0\text{–}13} + w_{14\text{–}64}\, P_{14\text{–}17}}{P_{0\text{–}17}}, \qquad \tilde{P}_k = P_k \big( s_k^{<18}\, w_{<18} + (1 - s_k^{<18} - s_k^{65+})\, w_{14\text{–}64} + s_k^{65+}\, w_{65+} \big)$$
+
+**Modelo.** El 3SFCA de la sección 1.7, con $\tilde{P}_k$ en lugar de $P_k$ en la demanda de cada centro:
+
+$$D_j = \sum_k G_{kj}\, \tilde{P}_k\, W(d_{kj}), \qquad R_j = \frac{S_j}{D_j}, \qquad A_i = \sum_j G_{ij}\, R_j\, W(d_{ij})$$
+
+El peso de selección $G$ no cambia, porque depende solo de las distancias. $A_i$ pasa a medirse en **médicos por cada 10 000 habitantes equivalentes**: la oferta disponible por unidad de necesidad. La conservación se cumple con la demanda ponderada: $\sum_i \tilde{P}_i A_i = \sum_j S_j$.
+
+**Qué no cambia.**
+- **La población sin acceso:** depende solo de la distancia.
+- **Las medidas de desigualdad** (sección 2) se siguen ponderando por **personas**, $P_i$: interesa cómo se reparte el acceso entre la gente, no entre unidades de demanda.
+- **La agregación a barrio** (sección 1.4) también pondera por personas. Por eso la conservación solo se cumple por sección, con $\tilde{P}_i$.
+
+**Validación** (sección 1.6). La demanda $D_j$ del modelo se compara con la población asignada ponderada igual, $\tilde{N}_j = \sum_g w_g N_{jg}$.
+
+**Se calcula** para el 3SFCA con todos los umbrales y decaimientos, como un modelo más. El 3SFCA sin ponderar sigue siendo el indicador principal.
+
+**Límites:**
+- **Uso, no necesidad.** La frecuentación mide las consultas que se hacen, que dependen también de la oferta y de las costumbres, no solo de la necesidad de salud.
+- **Regresión ecológica.** Los pesos de adultos y mayores salen de comparar centros, no personas. Si los centros con más mayores difieren en otras cosas (por ejemplo, en renta y en uso de la sanidad privada), el peso de los mayores lo recoge.
+- **Solo tres grupos.** Con tramos más finos (65 a 74 y 75 o más) la regresión no los separa: los tramos varían casi a la par entre centros, y las estimaciones salen inestables.
+- **Solo la edad.** No se tienen en cuenta el sexo ni la morbilidad.
+- **Oferta conjunta.** Los médicos de familia y los pediatras siguen sumados frente a toda la demanda; separarlos es otra extensión (sección 2.4).
+
 ---
 
 ## 2. Desigualdad
@@ -300,7 +345,7 @@ Si el cociente es menor que 1, el grupo vive, en promedio, en secciones peor ser
 
 **Qué se calcula.** Para todos los indicadores, solo por sección: los barrios no añaden información, porque la media del grupo es la misma calculada desde secciones o desde barrios ponderados por el grupo.
 
-**Qué no hace.** La edad solo sirve aquí para *repartir* el resultado entre grupos. El acceso $A_i$ es el de toda la población, con la demanda sin ponderar por edad. Ponderar la demanda (los mayores van más al médico) es la pregunta abierta 6, y separar la oferta de pediatría de la de medicina de familia para calcular un acceso propio de los niños es una posible extensión: el grupo de menores de 14 años coincide con el que atiende la pediatría.
+**Qué no hace.** La edad solo sirve aquí para *repartir* el resultado entre grupos. El acceso $A_i$ es el de toda la población, con la demanda sin ponderar por edad. Ponderar la demanda (los mayores van más al médico) es otro modelo de acceso (sección 1.10), y separar la oferta de pediatría de la de medicina de familia para calcular un acceso propio de los niños es una posible extensión: el grupo de menores de 14 años coincide con el que atiende la pediatría.
 
 ### 2.5 Posible extensión: regionalización
 
@@ -346,13 +391,50 @@ Las secciones ya cubiertas no cambian el óptimo, así que se dejan fuera. Por d
 ### 3.3 Métodos de resolución a comparar
 - **Exacto:** programación lineal entera con `scipy.optimize.milp` (HiGHS), que ya viene con scipy. Solo las $x_c$ son enteras: fijadas las $x$, la mejor asignación $y$ y la cobertura $z$ ya salen enteras. Si el óptimo abre algún candidato que no mejora nada, se quita, así que se abren menos de $k$ solo cuando ningún otro mejora el objetivo.
 - **Voraz (*greedy*):** abre los candidatos de uno en uno, cada vez el que más mejora el objetivo. Los dos objetivos, la población cubierta y la reducción de la distancia total, son funciones submodulares del conjunto abierto, así que el voraz garantiza al menos un $1 - 1/e \approx 63\,\%$ de la mejora óptima (Nemhauser, Wolsey y Fisher, 1978). En la práctica suele quedar mucho más cerca. Se mide el *gap* frente al exacto.
-- **Pendiente:** intercambio de Teitz-Bart y una metaheurística (recocido simulado o GRASP), con la comparación de calidad y tiempo según crece el problema.
+- **Heurísticas:** el objetivo de equidad (sección 3.4) no es lineal, así que no se puede resolver con programación lineal entera; se resuelve con heurísticas.
 - **Contraste:** el paquete `spopt` de PySAL implementa la p-mediana y el MCLP. Igual que con Moran y LISA (sección 2.2), la implementación propia se contrasta con él en un entorno aparte, sin añadirlo como dependencia del proyecto. Se resuelve con CBC, un resolvedor distinto de HiGHS, para que el contraste no dependa del mismo resolvedor. La red actual entra en `spopt` como un único centro fijado cuya distancia a cada sección $i$ es $D_i$: en los dos modelos solo importa el centro actual más cercano, así que es equivalente a fijarlos todos. Los scripts están en `notebooks/spopt_contrast/` y el resultado, en los hallazgos («Contraste con `spopt`»).
 - Las soluciones para distintos $k$ no tienen por qué estar anidadas: el óptimo con $k + 1$ centros puede no contener al de $k$. Por eso cada $k$ se resuelve por separado. El voraz, en cambio, sí da soluciones anidadas.
 
-### 3.4 Posibles extensiones
+### 3.4 Equidad: minimizar el Gini del acceso ([D26](decisiones.md#d26))
+
+El MCLP y la p-mediana miden distancias, pero no cómo queda repartido el acceso. Abrir un centro puede incluso aumentar la desigualdad (hallazgos: el Gini sube de 7 a 8 centros con el MCLP). Este modelo elige los centros nuevos que dejan el acceso **lo más igualado posible**:
+
+$$\min_{O \subseteq C,\ |O| = k} \; G\big(A(O)\big)$$
+
+donde:
+- $A(O)$ es el 3SFCA (sección 1.7, gaussiano con $d_0 = 1500$ m) con los centros actuales $J$ y los nuevos $O$, cada uno con capacidad $S_c = n$ (sección 3.0). Se calcula sobre el conjunto ampliado de la sección 1.9.
+- $G$ es el Gini ponderado por población (sección 2.1) de $A_i$ en las secciones del municipio, el nivel de referencia (sección 1.4).
+
+Se abren exactamente $k$ centros, aunque alguno no baje el Gini.
+
+**Por qué no tiene solución exacta práctica.** $G(A(O))$ no es lineal en las $x_c$: el 3SFCA divide por la demanda, que depende de qué centros se abren, y el Gini ordena los valores. Tampoco es submodular, así que el voraz no tiene garantía. Con $k = 1$ se resuelve probando todos los candidatos, y con $k = 2$ se puede comprobar por fuerza bruta (unos 3 millones de pares); a partir de ahí, solo heurísticas.
+
+**Evaluación rápida.** Cada heurística evalúa el objetivo decenas de miles de veces, así que se reescriben las dos fórmulas de forma equivalente:
+
+- **3SFCA.** Como $G_{kj} W(d_{kj}) = W(d_{kj})^2 / \sum_l W(d_{kl})$, con $Q_{kj} = W(d_{kj})^2$ y $\rho_k = \sum_l W(d_{kl})$:
+
+  $$D_j = \sum_k \frac{P_k\, Q_{kj}}{\rho_k}, \qquad A_i = \frac{1}{\rho_i} \sum_j Q_{ij}\, R_j$$
+
+  $Q$ es dispersa (cada sección alcanza pocos centros), y abrir el candidato $c$ solo añade su columna $Q_{\cdot c}$ y suma $W(d_{kc})$ a $\rho_k$. Cada evaluación cuesta unos productos de matriz dispersa por vector.
+- **Gini.** Con las secciones ordenadas de menor a mayor $A_i$, y $P_i^{<}$ y $P_i^{>}$ la población de las secciones anteriores y posteriores:
+
+  $$G = \frac{\sum_i P_i A_i \,(P_i^{<} - P_i^{>})}{P^2 \bar{A}}$$
+
+  Es la misma fórmula de la sección 2.1 en $O(n \log n)$ en lugar de $O(n^2)$: cada par $(i, k)$ con $A_i > A_k$ aporta $P_i P_k (A_i - A_k)$, y los empates no aportan nada.
+
+**Heurísticas** (todas devuelven $k$ candidatos distintos):
+
+1. **Voraz:** abre los candidatos de uno en uno, cada vez el que deja el menor Gini. Empates, al de menor índice. Para $k = 1$ es exacto.
+2. **Búsqueda local por intercambio** (Teitz y Bart, 1968), desde la solución voraz. Para cada centro abierto se prueba a cambiarlo por cada candidato cerrado y se hace el mejor cambio si baja el Gini. Se repite hasta que ningún cambio lo baja: el resultado es un óptimo local respecto al intercambio de un centro.
+3. **Recocido simulado** (Kirkpatrick, Gelatt y Vecchi, 1983), desde una solución al azar. En cada paso se propone cambiar un centro abierto al azar por un candidato cerrado al azar. El cambio se acepta si baja el Gini y, si lo sube en $\Delta$, con probabilidad $e^{-\Delta / T}$. La temperatura baja de forma geométrica de $T_0 = 10^{-3}$ a $T_1 = 10^{-6}$ en 20 000 pasos, y se guarda la mejor solución vista. Se repite con 3 semillas fijas.
+
+**Solución que se presenta:** la mejor que encuentren la búsqueda local y el recocido. Se informa del Gini y del tiempo de cada método. Como no se conoce el óptimo salvo con $k \le 2$, que distintas heurísticas lleguen a lo mismo es la principal señal de calidad.
+
+**Qué no mide.** El Gini no depende de la escala, y bajarlo no obliga a dar cobertura a nadie: una solución puede reducir la desigualdad dejando a más gente sin acceso que el MCLP. Por eso cada solución se presenta con la población sin acceso y la distancia media, igual que las de las secciones 3.1 y 3.2, y el contraste entre los dos modelos es parte del resultado.
+
+### 3.5 Posibles extensiones
 - **Reubicar:** la misma plantilla total, repartida entre los centros actuales y los nuevos (el escenario alternativo de [D25](decisiones.md#d25)).
-- **Equidad:** optimizar directamente un objetivo de equidad, por ejemplo minimizar el Gini o maximizar la accesibilidad mínima. No es lineal, así que encaja con las heurísticas.
+- **Equidad y cobertura a la vez:** minimizar el Gini con un mínimo de población cubierta, o calcular la frontera de Pareto entre los dos objetivos.
 - **Capacidad:** elegir también el tamaño $n$ de cada centro nuevo, con un presupuesto total de médicos.
 - **Candidatos reales:** solares de equipamiento sanitario del planeamiento municipal (pregunta abierta 7).
 
@@ -361,6 +443,35 @@ Las secciones ya cubiertas no cambian el óptimo, así que se dejan fuera. Por d
 ## Hallazgos del prototipo (centros de salud, Madrid)
 
 Resultados preliminares con los parámetros de [D14](decisiones.md#d14). Sirven para orientar el trabajo, no como conclusiones.
+
+### Demanda ponderada por edad (2026-11-26, [D27](decisiones.md#d27))
+
+Sección 1.10, con el Observatorio de Resultados de 2025 (261 centros de la Comunidad con todos los datos) y el padrón de 2026.
+
+| | 0 a 13 | 14 a 64 | 65 o más |
+|---|---|---|---|
+| Consultas por persona y año, $f_g$ | 4,46 | 3,28 | 6,69 |
+| Peso, $w_g$ | 1,09 | 0,80 | 1,63 |
+| Personas en Madrid | 368 946 | 2 437 578 | 729 341 |
+
+- **Los pesos son razonables.** Un mayor de 65 años cuenta el doble que un adulto (6,69 frente a 3,28 consultas al año), y la regresión explica el 83 % de la variación de las consultas de medicina de familia entre centros ($R^2 = 0{,}83$). El peso de los menores de 18 de las secciones vecinas sale 1,01.
+- **Las secciones se parecen más de lo que parece.** Los habitantes equivalentes por persona van de 0,89 a 1,24 según la sección (mediana 1,01; desviación típica 0,06).
+- **El acceso apenas cambia.**
+
+  | 3SFCA gaussiano, 1500 m | Sin ponderar | Ponderado por edad |
+  |---|---|---|
+  | Gini por sección | 0,281 | 0,281 |
+  | Gini por barrio | 0,142 | 0,140 |
+  | Correlación de rangos con la validación | 0,579 | 0,586 |
+  | Error típico de la validación | 23,3 % | 22,1 % |
+  | Mayores de 65 frente a la media | +4,7 % | +3,8 % |
+  | Menores de 14 frente a la media | −4,8 % | −4,5 % |
+  | Quintil de menos renta / de más renta | 1,26 | 1,31 |
+
+  La correlación de rangos entre los dos indicadores por barrio es 0,99, y 107 de los 125 barrios con acceso cambian menos de un 5 %. Con los otros umbrales y decaimientos pasa lo mismo: el Gini se mueve menos de una centésima y la validación queda en ±0,015.
+- **Dónde cambia.** Baja hasta un 8 % en barrios con más mayores que sus vecinos (La Paz, Pilar, El Pardo y Fuentelarreina, en Fuencarral; Santa Eugenia) y sube hasta un 8 % en San Cristóbal y Butarque (Villaverde), Ensanche de Vallecas y Rejas.
+- **Por qué cambia tan poco.** Los pesos van de 0,8 a 1,6, pero la mezcla de edades de las secciones varía poco, y el 3SFCA promedia sobre áreas de captación que juntan muchas secciones: lo que gana un barrio envejecido en demanda lo comparten sus centros con los barrios de alrededor.
+- **Conclusión provisional.** Ponderar por edad no cambia ninguna conclusión. Si acaso, reduce algo la ventaja de los mayores y refuerza que el acceso es algo mejor en las secciones de menos renta. Es un resultado de robustez: el indicador sin ponderar sigue siendo el principal, y la crítica «no tenéis en cuenta la edad» tiene respuesta.
 
 ### Centros nuevos (2026-11-24, [D25](decisiones.md#d25))
 
@@ -376,13 +487,37 @@ Secciones 3.0 a 3.3: centros nuevos de 17 médicos, 2462 candidatos (las seccion
 - **Los centros van a los barrios nuevos.** El primero, con los dos modelos, va al Ensanche de Vallecas (30 435 personas pasan a tener un centro a 1,5 km). Con cinco, el MCLP añade Mirasierra, Valdefuentes (Valdebebas), Lucero y El Cañaveral. Son las mismas bolsas sin acceso de los hallazgos por edad.
 - **Rendimientos decrecientes.** Los cinco primeros centros dan cobertura a 106 000 personas, y los cinco siguientes solo a 42 000 más. Aun con diez, quedan 116 000 personas sin acceso, repartidas en bolsas pequeñas que ningún centro cubre a la vez.
 - **Los dos objetivos coinciden al principio y luego se separan.** Hasta cinco centros eligen casi los mismos barrios: la p-mediana pone en El Goloso el que el MCLP pone en Mirasierra, al lado. A partir de ahí, la p-mediana pone centros en barrios densos y ya cubiertos, como Vista Alegre y Pueblo Nuevo: no dan cobertura a nadie nuevo, pero acortan el paseo de mucha gente. Es el dilema clásico entre eficiencia (distancia total) y cobertura.
-- **Bajar la población sin acceso no siempre baja la desigualdad.** El Gini por sección cae de 0,281 a 0,260, pero no de forma monótona: pasa de 0,261 con 7 centros a 0,262 con 8 (MCLP). El Gini por barrio sube de 0,121 con 4 centros a 0,130 con 10. Un centro de 17 médicos en un barrio poco poblado da allí un acceso muy alto y aumenta la dispersión. Es un argumento para optimizar también un objetivo de equidad (sección 3.4).
+- **Bajar la población sin acceso no siempre baja la desigualdad.** El Gini por sección cae de 0,281 a 0,260, pero no de forma monótona: pasa de 0,261 con 7 centros a 0,262 con 8 (MCLP). El Gini por barrio sube de 0,121 con 4 centros a 0,130 con 10. Un centro de 17 médicos en un barrio poco poblado da allí un acceso muy alto y aumenta la dispersión. Es un argumento para optimizar también un objetivo de equidad (sección 3.4, resultados en «Equidad»).
 - **El voraz es casi óptimo.** En el MCLP consigue exactamente la misma cobertura que el óptimo para todos los $k$, aunque no siempre con los mismos candidatos: hay óptimos alternativos con secciones vecinas que cubren lo mismo. En la p-mediana coincide hasta $k = 6$, y desde ahí queda como mucho a un 0,15 % del óptimo. Con este tamaño, el exacto tarda 0,1 s (MCLP) y 2 s (p-mediana), así que el voraz no hace falta. Las heurísticas tendrán interés con problemas más grandes: más candidatos, toda la Comunidad o un objetivo de equidad no lineal.
 - **Contraste con `spopt` (2026-11-25).** Con `spopt` 0.8 y CBC, en un entorno aparte (`notebooks/spopt_contrast/`):
   - **MCLP, instancia completa, $k = 1, \dots, 10$:** el mismo óptimo en los diez casos, con la misma población cubierta y las mismas secciones cubiertas. Los sitios no son siempre los mismos (6 de 10 compartidos con $k = 10$), porque hay óptimos alternativos: secciones vecinas, normalmente a menos de 80 m por la red, que cubren a la misma gente. Desde $k = 4$, uno de los sitios de `spopt` está a 1,5 km del más cercano de los propios, pero cubre exactamente las mismas secciones.
   - **p-mediana:** `spopt` crea todas las variables de asignación, unos 6 millones en la instancia completa (2462 × 2463), frente a las 30 789 que quedan aquí tras quitar las asignaciones imposibles (sección 3.1). No cabe resolverla así, de modo que se compara con 3 muestras aleatorias de 200 candidatos y $k = 1, 3, 5, 10$. Las 12 combinaciones dan el mismo óptimo y los mismos sitios.
   - **Tiempo:** `spopt` tarda unos 45 s por caso en el MCLP y 4 minutos en la p-mediana con 200 candidatos, casi todo en construir el modelo. La formulación recortada resuelve la instancia completa en 0,1 s y 2 s.
 - **Cautela.** Los candidatos son puntos de demanda de secciones, no solares reales. La plantilla de 17 médicos es una hipótesis. Y el modelo no sabe si hay suelo disponible ni si el centro de al lado está saturado.
+
+### Equidad (2026-11-25, [D26](decisiones.md#d26))
+
+Sección 3.4, con los mismos candidatos, centros de 17 médicos e indicador que en «Centros nuevos». Se presenta la mejor solución de la búsqueda local y del recocido simulado; en todos los casos ha sido la de la búsqueda local.
+
+| Centros nuevos | Equidad: Gini por sección | Equidad: Gini por barrio | Equidad: sin acceso | MCLP: Gini por sección | MCLP: Gini por barrio | MCLP: sin acceso |
+|---|---|---|---|---|---|---|
+| 0 | 0,281 | 0,142 | 264 484 | 0,281 | 0,142 | 264 484 |
+| 1 | 0,274 | 0,137 | 234 049 | 0,274 | 0,137 | 234 049 |
+| 3 | 0,265 | 0,127 | 188 720 | 0,265 | 0,128 | 187 830 |
+| 5 | 0,256 | 0,118 | 188 720 | 0,263 | 0,126 | 158 364 |
+| 10 | 0,242 | 0,102 | 163 388 | 0,260 | 0,130 | 116 481 |
+
+- **Hasta tres centros, los tres modelos van a los mismos barrios nuevos:** Ensanche de Vallecas, El Goloso y Valdefuentes. Ahí cubrir a quien no tiene centro es también lo que más iguala.
+- **A partir del cuarto, el de equidad va a barrios densos ya cubiertos.** Con 5 centros añade Guindalera y Adelfas; con 10, seis de los centros van a barrios así: Guindalera, Delicias, Castilla, Berruguete, Almagro y Numancia. Son barrios densos que ya tienen un centro a menos de 1500 m, pero en los que muchos vecinos compiten por pocos médicos, así que su acceso por habitante es bajo (las bolsas bajo-bajo de los hallazgos anteriores). Subirlos iguala más que dar cobertura a bolsas pequeñas de la periferia.
+- **Equidad y cobertura son objetivos distintos.** Con 10 centros, el de equidad baja el Gini por sección a 0,242 (MCLP: 0,260) y el Gini por barrio a 0,102 (MCLP: 0,130), pero deja sin acceso a 163 388 personas, 47 000 más que el MCLP. Con el de equidad el Gini baja con cada centro; con el MCLP, no (por barrio sube de 0,121 con 4 centros a 0,130 con 10). Ninguno es mejor en todo: hay que elegir qué se quiere, o buscar un compromiso (sección 3.5).
+- **Las heurísticas coinciden casi siempre.**
+  - **Óptimo comprobado con 1 y 2 centros:** con 1 el voraz prueba todos los candidatos, y con 2 la fuerza bruta (los 3 millones de pares, 32 minutos) da la misma solución que las tres heurísticas: El Goloso y Ensanche de Vallecas, con un Gini de 0,26902.
+  - **Hasta 5 centros:** el voraz, la búsqueda local y el recocido dan el mismo Gini.
+  - **Desde 6:** la búsqueda local mejora al voraz como mucho un 0,12 % (con 10 centros, 0,24214 frente a 0,24244). El recocido, con 20 000 pasos desde una solución al azar, queda como mucho un 0,4 % por encima (0,24303 con 10 centros).
+  - **Arrancado desde la solución de la búsqueda local,** el recocido no encuentra nada mejor, ni con 5 ni con 10 centros (3 semillas cada uno). Es un indicio, no una prueba, de que esas soluciones son muy buenas.
+  - **No hay anidamiento:** la solución con 10 centros no contiene a la de 9: quita Adelfas y Recoletos y añade Delicias, Almagro y Numancia.
+- **Tiempo:** cada evaluación del objetivo cuesta 0,3 ms con la reescritura de la sección 3.4. Para $k = 1, \dots, 10$, el voraz tarda 15 s en total, la búsqueda local entre 2 y 35 s por $k$ y el recocido unos 40 s por $k$ con 3 semillas. En total, unos 9 minutos en este equipo; el pipeline guarda el resultado en caché y solo lo recalcula si cambian los datos o los parámetros.
+- **Cautela: hereda los supuestos del 3SFCA.** Varios centros van a barrios de renta alta (Guindalera y Recoletos, en Salamanca; Almagro, en Chamberí), porque el modelo cuenta a todos los empadronados como demanda de la sanidad pública. Si parte de esa población usa seguros privados (hallazgos de la renta), su acceso real es mejor que el medido, y esos centros serían menos necesarios de lo que dice el modelo.
 
 ### Efecto borde (2026-11-24, [D24](decisiones.md#d24))
 
@@ -569,7 +704,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 3. **Umbral $d_0$:** ¿qué distancia o tiempo (a pie o en transporte público)? Habrá que justificarlo con bibliografía o normativa y hacer un análisis de sensibilidad. *En parte resuelta: el análisis de sensibilidad (1000, 1500 y 2000 m, binario y gaussiano) ya se calcula ([D14](decisiones.md#d14)), y la validación ([D19](decisiones.md#d19)) da un criterio empírico para elegir. Falta justificar el umbral con bibliografía o normativa y decidir si se mide en tiempo de transporte público.*
 4. ~~**Punto representativo de la zona:** ¿centroide geométrico o ponderado por población?~~ **Resuelta:** demanda en secciones censales y agregación a barrio (sección 1.4 y [D15](decisiones.md#d15)).
 5. ~~**Efecto borde:** los residentes de la periferia pueden usar recursos de municipios vecinos. ¿Se incluyen los recursos cercanos fuera del término municipal?~~ *Resuelta: [D24](decisiones.md#d24), sección 1.9.*
-6. **Demanda ponderada:** ¿población total o ponderada por edad según el tipo de recurso?
+6. ~~**Demanda ponderada:** ¿población total o ponderada por edad según el tipo de recurso?~~ **Resuelta:** para los centros de salud, un modelo más con la demanda ponderada por la frecuentación de cada grupo de edad (sección 1.10 y [D27](decisiones.md#d27)). Para otros recursos habrá que elegir sus propios pesos.
 7. **Candidatos para la optimización:** ¿solares municipales reales, una rejilla regular o los centroides de las zonas? *En parte resuelta: por ahora, los puntos de demanda de las secciones censales ([D25](decisiones.md#d25), sección 3.0). Quedan los solares reales como mejora.*
 8. **Hospitales como recurso aparte.** El prototipo solo incluye atención primaria. Los hospitales se tratarían como un recurso distinto, nunca mezclado con los centros de salud, porque cambian todos los parámetros del modelo:
    - **Umbral $d_0$:** al hospital no se va andando; habría que medir en tiempo de transporte público (o en coche) y con un umbral mucho mayor.
@@ -578,7 +713,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
    - **Asignación por área:** cada zona tiene un hospital de referencia, así que la pregunta 1 (acceso potencial frente a real) pesa todavía más.
 
    Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
-9. **Valores atípicos en el I de Moran** (en parte resuelta: [D18](decisiones.md#d18)). El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal. *Con la capacidad real ([D17](decisiones.md#d17)) el atípico de El Pardo desaparece y ninguna zona pesa más del 6,6 %, así que la pregunta pierde urgencia. El análisis de robustez sobre $\log(1 + A_i)$ y la influencia máxima ya se calculan (sección 2.2); quedan los rangos y decidir qué se presenta en la memoria.*
+9. ~~**Valores atípicos en el I de Moran.** El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal.~~ *Resuelta: [D18](decisiones.md#d18). El resultado principal es el I sobre $A_i$; la robustez se comprueba con el I sobre $\log(1 + A_i)$ y la influencia máxima (sección 2.2), y los rangos se descartan. Con el 3SFCA y los datos actuales el procedimiento hace lo que se esperaba. Por sección, ninguna zona pesa más del 6,5 % y el I sobre el logaritmo es parecido al principal con todos los indicadores. Por barrio, los dos únicos I significativos dependen de un barrio: con el gaussiano de 1000 m, $I = -0{,}098$ ($p = 0{,}03$) y Pavones pesa el 12,9 %; con el binario de 2000 m, $I = 0{,}131$ ($p = 0{,}005$) y El Goloso pesa el 13,6 %. Sobre el logaritmo dejan de ser significativos ($p = 0{,}22$ y $p = 0{,}09$), así que no se presentan como hallazgo.*
 10. ~~**Variante del 2SFCA con competencia entre centros.**~~ *Resuelta: [D20](decisiones.md#d20), sección 1.7.* La validación ([D19](decisiones.md#d19)) muestra que el 2SFCA clásico no reparte la demanda como la realidad, y que repartirla entre los centros alcanzables (3SFCA, o 2SFCA con modelo de Huff) se acerca mucho más. Se decidió pasar al 3SFCA como indicador principal, manteniendo el 2SFCA calculado al lado.
 11. **Inferencia con autocorrelación espacial** (sección 2.3). El índice de concentración y la correlación con la renta se presentan sin contraste de significación, porque el acceso y la renta están autocorrelacionados espacialmente y el error típico habitual sería demasiado optimista. Opciones: bootstrap por bloques espaciales (por ejemplo, remuestreando barrios enteros), permutaciones que conserven la autocorrelación, o una regresión espacial (modelo de error espacial) del acceso sobre la renta.
 
@@ -590,6 +725,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 - Church, R. y ReVelle, C. (1974). The maximal covering location problem. *Papers of the Regional Science Association*.
 - Dai, D. (2010). Black residential segregation, disparities in spatial access to health care facilities, and late-stage breast cancer diagnosis in metropolitan Detroit. *Health & Place*.
 - Hakimi, S. L. (1964). Optimum locations of switching centers and the absolute centers and medians of a graph. *Operations Research*.
+- Kirkpatrick, S., Gelatt, C. D. y Vecchi, M. P. (1983). Optimization by simulated annealing. *Science*.
 - Luo, W. y Wang, F. (2003). Measures of spatial accessibility to health care in a GIS environment. *Environment and Planning B*.
 - Luo, J. (2014). Integrating the Huff model and floating catchment area methods to analyze spatial access to healthcare services. *Transactions in GIS*.
 - Luo, W. y Qi, Y. (2009). An enhanced two-step floating catchment area (E2SFCA) method for measuring spatial accessibility to primary care physicians. *Health & Place*.
@@ -597,5 +733,6 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
 - Nemhauser, G. L., Wolsey, L. A. y Fisher, M. L. (1978). An analysis of approximations for maximizing submodular set functions—I. *Mathematical Programming*.
 - O'Donnell, O., van Doorslaer, E., Wagstaff, A. y Lindelow, M. (2008). *Analyzing Health Equity Using Household Survey Data*. Banco Mundial (capítulo 8: el índice de concentración).
 - ReVelle, C. y Swain, R. (1970). Central facilities location. *Geographical Analysis*.
+- Teitz, M. B. y Bart, P. (1968). Heuristic methods for estimating the generalized vertex median of a weighted graph. *Operations Research*.
 - Wagstaff, A., van Doorslaer, E. y Paci, P. (1991). On the measurement of horizontal inequity in the delivery of health care. *Journal of Health Economics*.
 - Wan, N., Zou, B. y Sternberg, T. (2012). A three-step floating catchment area method for analyzing spatial access to health services. *International Journal of Geographical Information Science*.

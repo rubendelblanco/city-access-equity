@@ -213,8 +213,11 @@
         .setHTML(
           `<strong>Centro nuevo propuesto</strong><br><small>${c.zone} (${c.district})</small><br>` +
             `${formatInteger.format(c.capacity)} médicos (la plantilla típica de un centro)<br>` +
-            `Da un centro a menos de ${formatInteger.format(c.threshold_m)} m a ` +
-            `${formatInteger.format(c.covered_population)} personas que hoy no lo tienen`,
+            (c.covered_population > 0
+              ? `Da un centro a menos de ${formatInteger.format(c.threshold_m)} m a ` +
+                `${formatInteger.format(c.covered_population)} personas que hoy no lo tienen`
+              : `Alrededor todos tenían ya un centro a menos de ${formatInteger.format(c.threshold_m)} m: ` +
+                `este reparte la demanda de los centros cercanos`),
         )
         .addTo(m)
     })

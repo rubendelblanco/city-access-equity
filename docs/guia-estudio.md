@@ -80,7 +80,17 @@ Los de la periferia pueden ir a centros del municipio de al lado, que también a
 - **Por qué esas bandas:** un $A_i$ usa centros a $\bar{d}$; cada uno de esos $R_j$ usa secciones a $\bar{d}$ del centro (ya van $2\bar{d}$); y en el 3SFCA el peso $G$ de esas secciones mira todos sus centros ($3\bar{d}$). Se miden en línea recta, que nunca es mayor que la distancia a pie, así que son suficientes, no una aproximación.
 - **Resultado:** en Madrid el efecto en el índice es pequeño (el Gini no se mueve), porque el borde es casi todo monte o autopista. Sí cambia la distancia: para 119 000 madrileños el centro más cercano está en otro municipio (El Cañaveral: Coslada a 2,9 km frente a Madrid a 5,5 km).
 
+### Demanda ponderada por edad
+Los mayores van más al médico. Una variante del 3SFCA cuenta a cada persona según la frecuentación de su grupo de edad, estimada con las consultas del Observatorio ([D27](decisiones.md#d27)): un mayor de 65 pesa 1,63, un adulto 0,80 y un niño 1,09, normalizado para que la demanda total siga siendo la población.
+- **Cómo se estiman los pesos:** pediatría solo ve niños, así que su tasa es una división. Medicina de familia ve adultos y mayores mezclados: se separan con una regresión entre centros (mínimos cuadrados no negativos, sin término independiente).
+- **Resultado:** casi no cambia nada (mismo Gini, correlación 0,99 entre barrios). Es una **prueba de robustez**: la conclusión no depende de contar a todos igual.
+
 ### Preguntas de defensa
+
+<details><summary>¿No deberían contar más los mayores, que van más al médico?</summary>
+
+Se ha hecho: el 3SFCA ponderado por edad (sección 1.10). Los pesos salen de los propios datos del SERMAS, y el resultado apenas cambia, porque las secciones tienen mezclas de edad parecidas y el 3SFCA promedia sobre muchas secciones. Límites: mide uso, no necesidad, y los pesos de adultos y mayores salen de una regresión ecológica entre centros.
+</details>
 
 <details><summary>¿Por qué 1500 m?</summary>
 
@@ -201,7 +211,23 @@ Lo único que necesitan es, para cada sección $i$, su población $P_i$, la dist
 - Los centros van a los **barrios nuevos**: Ensanche de Vallecas el primero, y luego Mirasierra, Valdefuentes, Lucero y El Cañaveral.
 - **Rendimientos decrecientes:** los 5 primeros cubren a 106 000 personas; los 5 siguientes, solo a 42 000 más.
 - **Los dos objetivos se separan a partir de 5 centros:** la p-mediana empieza a poner centros en barrios densos que ya están cubiertos, porque acortan el paseo de mucha gente. Es el dilema entre eficiencia y cobertura.
-- **El Gini no baja siempre:** un centro de 17 médicos en un barrio poco poblado da allí un acceso muy alto y aumenta la dispersión. Es el argumento para optimizar directamente la equidad (siguiente paso posible).
+- **El Gini no baja siempre:** un centro de 17 médicos en un barrio poco poblado da allí un acceso muy alto y aumenta la dispersión. Es el argumento para optimizar directamente la equidad (siguiente apartado).
+
+### El modelo de equidad ([D26](decisiones.md#d26))
+**Pregunta:** ¿qué $k$ sitios dejan el acceso del 3SFCA lo más igualado posible, es decir, con el menor Gini por sección?
+- **Por qué hacen falta heurísticas:** el 3SFCA divide por una demanda que depende de qué se abre, y el Gini ordena los valores. El objetivo no es lineal, así que no vale la programación lineal entera. Tampoco es submodular, así que el voraz no tiene garantía.
+- **Tres métodos:**
+  - **voraz;**
+  - **búsqueda local por intercambio** (Teitz-Bart): se cambia un centro por otro mientras mejore, hasta un óptimo local;
+  - **recocido simulado:** como la búsqueda local, pero a veces acepta empeorar, cada vez menos, para salir de los óptimos locales.
+
+  Que métodos distintos lleguen a lo mismo es la señal de calidad, porque el óptimo solo se conoce con 1 o 2 centros.
+- **El truco para que sea rápido:** reescribir el 3SFCA con $Q = W^2$ en matriz dispersa y calcular el Gini ordenando ($O(n \log n)$ en vez de $O(n^2)$). Cada evaluación tarda 0,3 ms, y las heurísticas hacen decenas de miles.
+- **Resultado:**
+  - con 10 centros, Gini por sección 0,242 (MCLP: 0,260) y por barrio 0,102 (MCLP: 0,130);
+  - pero 163 000 personas sin acceso, 47 000 más que con el MCLP;
+  - los primeros centros van a los mismos barrios nuevos, y los siguientes, a barrios densos ya cubiertos donde muchos compiten por pocos médicos (Guindalera, Delicias, Almagro…).
+- **Conclusión:** equidad y cobertura son objetivos distintos, y elegir entre ellos es una decisión política, no técnica.
 
 ### Preguntas de defensa
 
@@ -232,12 +258,37 @@ Hay **óptimos alternativos**: dos secciones vecinas que cubren exactamente a la
 
 <details><summary>¿Por qué no se usan las capacidades en los modelos de localización?</summary>
 
-El MCLP y la p-mediana clásicos deciden solo dónde, no cuánto. El efecto en médicos por habitante se mide después, recalculando el 3SFCA con los centros nuevos. Elegir también el tamaño de cada centro con un presupuesto de médicos es una extensión prevista (sección 3.4 de la metodología).
+El MCLP y la p-mediana clásicos deciden solo dónde, no cuánto. El efecto en médicos por habitante se mide después, recalculando el 3SFCA con los centros nuevos. Elegir también el tamaño de cada centro con un presupuesto de médicos es una extensión prevista (sección 3.5 de la metodología).
 </details>
 
 <details><summary>¿Por qué no se cierran o se mueven centros actuales?</summary>
 
 Porque no es un plan aplicable: los centros tienen edificio y personal. El escenario de reubicar la misma plantilla sí sirve para medir cuánto se pierde por la ubicación actual, y queda como comparación ([D25](decisiones.md#d25)).
+</details>
+
+<details><summary>¿Por qué el modelo de equidad deja a más gente sin acceso que el MCLP? ¿No es peor?</summary>
+
+Mide otra cosa. El Gini compara a todos con todos, pesando por población: subir un barrio denso con acceso bajo (decenas de miles de personas) iguala más que dar cobertura a una bolsa pequeña de la periferia. Ninguno de los dos domina al otro: con 10 centros, el MCLP cubre a 47 000 personas más y el de equidad deja el Gini en 0,242 frente a 0,260. Una salida es combinarlos: minimizar el Gini con un mínimo de cobertura, o dibujar la frontera de Pareto (sección 3.5 de la metodología).
+</details>
+
+<details><summary>¿Cómo sabes que las heurísticas dan una buena solución si no conoces el óptimo?</summary>
+
+Por tres vías:
+- con 1 centro el voraz es exacto, y con 2 se comprobó por fuerza bruta;
+- tres métodos distintos llegan al mismo Gini hasta 5 centros, y desde ahí difieren menos de un 0,4 %;
+- el recocido, arrancado desde la mejor solución, no la mejora.
+
+No es una demostración, y conviene decirlo así.
+</details>
+
+<details><summary>¿Por qué el Gini y no maximizar el acceso del peor (criterio de Rawls)?</summary>
+
+Con 10 centros siguen quedando secciones sin ningún centro a 1500 m, así que el mínimo es 0 para cualquier solución: el objetivo no distingue entre ellas. Los índices de Atkinson con $\varepsilon \ge 1$ o la desviación logarítmica media no están definidos con acceso 0. El Gini funciona con ceros y es la medida que se usa en el resto del trabajo.
+</details>
+
+<details><summary>¿Cómo se elige la temperatura del recocido?</summary>
+
+Tiene que ir acorde con cuánto cambia el objetivo entre soluciones vecinas. En Madrid, cambiar un centro mueve el Gini del orden de $10^{-3}$, así que la temperatura baja de $10^{-3}$ a $10^{-6}$. En una instancia pequeña de los tests, donde los cambios son de $10^{-2}$, esa temperatura dejaba el recocido atascado y hubo que subirla. Es un parámetro ajustado a mano, y se dice así.
 </details>
 
 ---
@@ -257,7 +308,7 @@ Mejor sacarlos tú que esperar a que te los saquen:
 
 1. **El umbral de 1500 m** no está justificado con bibliografía (pregunta abierta 3).
 2. **Toda la población cuenta como demanda de la sanidad pública**, aunque parte usa seguros privados, sobre todo en los barrios ricos.
-3. **Adultos y niños, juntos:** médicos de familia y pediatras se suman frente a toda la población.
+3. **Adultos y niños, juntos:** médicos de familia y pediatras se suman frente a toda la población. La demanda ponderada por edad corrige en parte la diferencia de uso, pero no separa la oferta.
 4. **Sin inferencia en la relación con la renta** (pregunta abierta 11).
 5. **Los candidatos no son solares reales**, y no se sabe si hay suelo disponible.
 6. **La tabla zona–centro está hecha a mano** a partir de evidencias indirectas; el 1,1 % de la población está en zonas sin resolver.
@@ -278,4 +329,5 @@ Si puedes contestar esto sin mirar, tienes el trabajo dominado:
 7. ¿Qué signo tiene el índice de concentración y qué significa?
 8. ¿Por qué el MCLP maximiza exactamente la reducción de la población sin acceso?
 9. ¿Qué garantiza el voraz y por qué?
-10. ¿Cuál es la conclusión principal del trabajo hasta ahora? *(Pista: la desigualdad de acceso viene de dónde están los centros, no de cuántos médicos tiene cada uno; y los barrios nuevos, con muchos niños, son los peor servidos.)*
+10. ¿Por qué el modelo de equidad y el MCLP proponen sitios distintos a partir del cuarto centro?
+11. ¿Cuál es la conclusión principal del trabajo hasta ahora? *(Pista: la desigualdad de acceso viene de dónde están los centros, no de cuántos médicos tiene cada uno; y los barrios nuevos, con muchos niños, son los peor servidos.)*

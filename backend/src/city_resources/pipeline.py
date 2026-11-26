@@ -5,7 +5,7 @@
 Steps: download raw data -> normalize -> walking network -> distance matrix
 (census sections x facilities) -> 3SFCA/2SFCA and official assignment by section
 -> aggregation by zone -> Gini, Moran's I, income relation -> location of new centres
-(p-median, MCLP) -> GeoParquet (data/processed/<city>/) and
+(p-median, MCLP, equity) -> GeoParquet (data/processed/<city>/) and
 GeoJSON for the frontend (frontend/public/data/<city>/).
 
 Every step reuses cached results, so re-running is cheap. Delete the
@@ -13,6 +13,7 @@ corresponding file (or pass --refresh) to recompute it.
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import time
@@ -28,6 +29,7 @@ from city_resources import network, paths
 from city_resources.cities import load_city
 from city_resources.models.accessibility import (
     DECAYS,
+    ExpansionThreeStepFCA,
     aggregate_to_zones,
     three_step_fca,
     two_step_fca,
@@ -39,6 +41,15 @@ from city_resources.models.autocorrelation import (
     moran,
     row_standardize,
 )
+from city_resources.models.demand import (
+    GROUPS,
+    demand_weights,
+    estimate_visit_rates,
+    pooled_weight,
+    weighted_demand,
+)
+from city_resources.models.heuristics import greedy as equity_greedy
+from city_resources.models.heuristics import simulated_annealing, swap_local_search
 from city_resources.models.inequality import (
     concentration_index,
     group_mean_ratio,
@@ -74,6 +85,14 @@ DEFAULT_DECAY = "gaussian"
 # comparison (D20, sections 1.2 and 1.7).
 METHODS = {"3sfca": three_step_fca, "2sfca": two_step_fca}
 DEFAULT_METHOD = "3sfca"
+# 3SFCA with age-weighted demand (section 1.10, D27): an extra model, computed
+# when the adapter provides ages and primary care activity. Its age groups
+# (first age, last age or None), in the order of models.demand.GROUPS.
+AGE_WEIGHTED_METHOD = "3sfca_age"
+DEMAND_AGE_GROUPS = {"children": (0, 13), "adults": (14, 64), "older": (65, None)}
+# Ages pooled with the children in the INE share of under-18s of the
+# neighbouring sections.
+UNDER_18_ADULTS = (14, 17)
 # Accessibility is reported as capacity units (doctors, D17) per 10,000 inhabitants.
 PER_POPULATION = 10_000
 # Income relation (section 2.3, D22): income quantile groups, and the distance
@@ -91,6 +110,13 @@ LOCATION_MODELS = {
     "coverage": (max_coverage, greedy_max_coverage, True),
     "distance": (p_median, greedy_p_median, False),
 }
+# Equity objective (section 3.4, D26): seeds and schedule of the simulated
+# annealing, and the cache of its results (bump the version when the
+# heuristics change, so the cache is recomputed).
+EQUITY_SEEDS = (0, 1, 2)
+EQUITY_ANNEALING = {"steps": 20_000, "t_start": 1e-3, "t_end": 1e-6}
+EQUITY_CACHE = "location_equity.json"
+EQUITY_VERSION = 1
 # Fixed seed so the permutation p-values are reproducible (D16).
 AUTOCORRELATION_SEED = 2026
 
@@ -130,6 +156,12 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     )
 
     demand, supply, edge = _with_neighbours(adapter, city, raw, processed, zones, sections, centres)
+    ages = adapter.load_section_age(city, raw) if hasattr(adapter, "load_section_age") else None
+    age_weighted = None
+    if ages is not None and hasattr(adapter, "load_primary_care_activity"):
+        demand, supply, age_weighted = _age_weighted_demand(
+            ages, adapter.load_primary_care_activity(city, raw), demand, supply
+        )
     graph = _WalkGraph(city, zones, raw)
     origins = _origins(demand).set_axis(demand["section_id"])
     distances = _distances(
@@ -153,8 +185,8 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
         "zones": _autocorrelation(by_zone),
     }
     age_groups = None
-    if hasattr(adapter, "load_section_age"):
-        by_section = _add_age_groups(by_section, adapter.load_section_age(city, raw))
+    if ages is not None:
+        by_section = _add_age_groups(by_section, ages)
         age_groups = _age_group_access(by_section)
     candidates = _origins(sections).set_axis(sections["section_id"])
     candidate_distances = _distances(
@@ -165,7 +197,15 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
         refresh=refresh,
     )
     optimization, scenarios = _optimization(
-        zones, by_section, demand, supply, distances, candidate_distances, centres
+        zones,
+        by_section,
+        demand,
+        supply,
+        distances,
+        candidate_distances,
+        centres,
+        processed,
+        refresh=refresh,
     )
     by_section.to_parquet(processed / "accessibility_health_centres_sections.parquet")
     by_zone.to_parquet(processed / "accessibility_health_centres.parquet")
@@ -174,6 +214,7 @@ def run(city_slug: str, *, refresh: bool = False) -> None:
     summary["validation"] = validation
     summary["income"] = income_relation
     summary["age_groups"] = age_groups
+    summary["age_weighted_demand"] = age_weighted
     summary["edge"] = edge
     summary["optimization"] = optimization
     _export_web(by_zone, by_section, supply, summary, web)
@@ -234,8 +275,10 @@ def _with_neighbours(adapter, city, raw, processed, zones, sections, centres):
     outside = outside[_origins(outside).distance(boundary) <= DEMAND_BAND_M].reset_index(drop=True)
     outside_centres.to_parquet(processed / "neighbour_health_centres.parquet")
     outside.to_parquet(processed / "neighbour_sections.parquet")
+    # The age shares, when given, feed the age-weighted demand (section 1.10).
+    shares = [c for c in ("share_under_18", "share_65_plus") if c in outside]
     demand = pd.concat(
-        [demand, outside[["section_id", "population", "geometry"]].assign(in_city=False)],
+        [demand, outside[["section_id", "population", *shares, "geometry"]].assign(in_city=False)],
         ignore_index=True,
     )
     supply = pd.concat([supply, outside_centres.assign(in_city=False)], ignore_index=True)
@@ -324,18 +367,100 @@ def _section_accessibility(sections, demand, supply, distances: pd.DataFrame) ->
     result = sections.copy()
     # The nearest centre may be in a neighbouring municipality.
     result["nearest_centre_m"] = d[in_city].min(axis=1)
-    for column, res in _variants(demand["population"], supply["capacity"], d):
+    if "weighted_population" in demand:
+        result["weighted_population"] = demand["weighted_population"].to_numpy()[in_city]
+    for _, column, res in _variants(demand, supply["capacity"], d):
         result[column] = res.accessibility[in_city] * PER_POPULATION
     return result
 
 
-def _variants(population, capacity, d: np.ndarray):
-    """Yield (indicator column, accessibility result) for every model, decay and threshold."""
-    for method_name, method in METHODS.items():
+def _variants(demand: pd.DataFrame, capacity, d: np.ndarray):
+    """Yield (model, indicator column, accessibility result) for every model,
+    decay and threshold, and the age-weighted 3SFCA when `demand` has a
+    `weighted_population` column (section 1.10)."""
+    models = [(name, method, demand["population"]) for name, method in METHODS.items()]
+    if "weighted_population" in demand:
+        models.append((AGE_WEIGHTED_METHOD, three_step_fca, demand["weighted_population"]))
+    for method_name, method, population in models:
         for decay_name, decay in DECAYS.items():
             for d0 in THRESHOLDS_M:
                 res = method(population, capacity, d, d0=d0, decay=decay)
-                yield _column(method_name, decay_name, d0), res
+                yield method_name, _column(method_name, decay_name, d0), res
+
+
+def _age_weighted_demand(ages: pd.DataFrame, activity: pd.DataFrame, demand, supply):
+    """Age-weighted demand of every demand unit and assigned population of
+    every centre (section 1.10, D27).
+
+    Returns (`demand` with `weighted_population`, `supply` with
+    `assigned_weighted`, summary of the rates and weights)."""
+    rates = estimate_visit_rates(
+        *(activity[c] for c in (*GROUPS, "paediatric_visits", "family_visits"))
+    )
+    in_city = demand["in_city"].to_numpy()
+    sections = demand.loc[in_city, "section_id"]
+    by_group = _population_by_age(ages, DEMAND_AGE_GROUPS).reindex(sections).fillna(0)
+    if not np.array_equal(by_group.sum(axis=1).to_numpy(), demand.loc[in_city, "population"]):
+        raise ValueError("Population by age does not add up to the section population")
+    city_groups = by_group.sum().to_numpy()
+    weights = demand_weights(rates.as_array(), city_groups)
+    weighted = np.empty(len(demand))
+    weighted[in_city] = weighted_demand(by_group.to_numpy(), weights)
+
+    teens = float(_population_by_age(ages, {"teens": UNDER_18_ADULTS})["teens"].sum())
+    under_18 = pooled_weight(weights[:2], [city_groups[0], teens])
+    if (~in_city).any():
+        outside = demand.loc[~in_city]
+        young, old = outside["share_under_18"].to_numpy(), outside["share_65_plus"].to_numpy()
+        groups = outside["population"].to_numpy()[:, None] * np.column_stack(
+            [young, 1 - young - old, old]
+        )
+        weighted[~in_city] = weighted_demand(groups, [under_18, weights[1], weights[2]])
+
+    assigned = supply[[f"assigned_{g}" for g in GROUPS]].to_numpy(dtype=float) @ weights
+    summary = {
+        "source": "SERMAS, Observatorio de Resultados (every primary care centre of the region)",
+        "facilities": rates.facilities,
+        "r_squared": round(rates.r_squared, 4),
+        "groups": {
+            g: {
+                "first_age": first,
+                "last_age": last,
+                "population": int(p),
+                "visit_rate": round(float(f), 3),
+                "weight": round(float(w), 4),
+            }
+            for (g, (first, last)), p, f, w in zip(
+                DEMAND_AGE_GROUPS.items(), city_groups, rates.as_array(), weights, strict=True
+            )
+        },
+        "under_18_weight": round(under_18, 4),
+        "weighted_population": round(float(weighted[in_city].sum()), 1),
+        "neighbour_weighted_population": round(float(weighted[~in_city].sum()), 1),
+        "neighbour_population": int(demand.loc[~in_city, "population"].sum()),
+    }
+    log.info(
+        "Age weights (visits per person: %s): %s",
+        ", ".join(f"{g} {f:.2f}" for g, f in zip(GROUPS, rates.as_array(), strict=True)),
+        ", ".join(f"{g} {w:.3f}" for g, w in zip(GROUPS, weights, strict=True)),
+    )
+    return (
+        demand.assign(weighted_population=weighted),
+        supply.assign(assigned_weighted=assigned),
+        summary,
+    )
+
+
+def _population_by_age(ages: pd.DataFrame, groups: dict) -> pd.DataFrame:
+    """Population of each census section (rows) in each age group (columns),
+    with groups given as name -> (first age, last age or None)."""
+    columns = {}
+    for group, (first, last) in groups.items():
+        in_group = ages["age"] >= first
+        if last is not None:
+            in_group &= ages["age"] <= last
+        columns[group] = ages[in_group].groupby("section_id")["population"].sum()
+    return pd.DataFrame(columns).fillna(0)
 
 
 def _validation(demand, supply, distances: pd.DataFrame, centres: gpd.GeoDataFrame) -> dict:
@@ -349,10 +474,15 @@ def _validation(demand, supply, distances: pd.DataFrame, centres: gpd.GeoDataFra
     population = demand["population"].to_numpy()
     capacity = supply["capacity"].to_numpy()
     in_city = supply["in_city"].to_numpy()
+    if "weighted_population" in demand and "assigned_weighted" not in supply:
+        raise ValueError("The age-weighted demand needs the weighted assigned population")
     assigned = supply["assigned_population"].to_numpy()[in_city]
+    # The age-weighted model is compared with the assigned population weighted
+    # alike (section 1.10).
+    references = {AGE_WEIGHTED_METHOD: supply.get("assigned_weighted")}
 
-    def metrics(model) -> dict:
-        result = compare_with_reference(np.asarray(model)[in_city], assigned)
+    def metrics(model, reference=assigned) -> dict:
+        result = compare_with_reference(np.asarray(model)[in_city], reference)
         return {
             "spearman": round(result.spearman, 4),
             "typical_relative_error": round(result.typical_relative_error, 4),
@@ -362,14 +492,17 @@ def _validation(demand, supply, distances: pd.DataFrame, centres: gpd.GeoDataFra
     supply["nearest_population"] = nearest
     centres["nearest_population"] = nearest[in_city]
     indicators = {}
-    for column, res in _variants(population, capacity, d):
+    for method, column, res in _variants(demand, capacity, d):
+        reference = assigned
+        if references.get(method) is not None:
+            reference = references[method].to_numpy()[in_city]
         indicators[column] = {
-            "demand": metrics(res.catchment_demand),
+            "demand": metrics(res.catchment_demand, reference),
             # R_j against S_j / N_j; both carry S_j, which inflates the correlation.
             "ratio": {
                 "spearman": round(
                     compare_with_reference(
-                        res.supply_ratio[in_city], capacity[in_city] / assigned
+                        res.supply_ratio[in_city], capacity[in_city] / reference
                     ).spearman,
                     4,
                 )
@@ -479,15 +612,8 @@ def _add_age_groups(by_section: gpd.GeoDataFrame, ages: pd.DataFrame) -> gpd.Geo
     expected = by_section.set_index("section_id")["population"]
     if not totals.reindex(expected.index).eq(expected).all():
         raise ValueError("Population by age does not add up to the section population")
-    columns = {}
-    for group, (first, last) in AGE_GROUPS.items():
-        in_group = ages["age"] >= first
-        if last is not None:
-            in_group &= ages["age"] <= last
-        counts = ages[in_group].groupby("section_id")["population"].sum()
-        columns[f"population_{group}"] = (
-            counts.reindex(by_section["section_id"]).fillna(0).astype(int).to_numpy()
-        )
+    counts = _population_by_age(ages, AGE_GROUPS).reindex(by_section["section_id"]).fillna(0)
+    columns = {f"population_{g}": counts[g].astype(int).to_numpy() for g in AGE_GROUPS}
     return by_section.assign(**columns)
 
 
@@ -539,14 +665,24 @@ def _age_group_access(by_section: gpd.GeoDataFrame) -> dict:
 
 
 def _optimization(
-    zones, by_section, demand, supply, distances, candidate_distances, centres
+    zones,
+    by_section,
+    demand,
+    supply,
+    distances,
+    candidate_distances,
+    centres,
+    processed,
+    *,
+    refresh: bool,
 ) -> tuple[dict, dict]:
-    """Where to open k new centres (sections 3.0-3.3, D25).
+    """Where to open k new centres (sections 3.0-3.4, D25, D26).
 
-    For each location model and k = 1..NEW_CENTRES_MAX, solves it exactly and
-    greedily, and evaluates the exact solution with the default indicator,
-    new centres having the median capacity of the city's centres. Returns
-    (summary, per-unit accessibility of every exact solution for the map).
+    For k = 1..NEW_CENTRES_MAX, solves the MCLP and the p-median exactly and
+    greedily, and the equity objective with heuristics, and evaluates the best
+    solution of each with the default indicator, new centres having the median
+    capacity of the city's centres. Returns (summary, per-unit accessibility
+    of every reported solution for the map).
     """
     method, decay, d0 = DEFAULT_METHOD, DEFAULT_DECAY, DEFAULT_THRESHOLD_M
     indicator = _column(method, decay, d0)
@@ -594,10 +730,33 @@ def _optimization(
         "zones": zones["zone_id"].tolist(),
         "models": {},
     }
+    uncovered = current > d0
+
+    def record(name: str, opened: np.ndarray, entry: dict) -> dict:
+        """Evaluate a solution and store it in the summary and the scenarios."""
+        metrics, a, a_zone = evaluate(opened)
+        sites = [
+            {
+                "section_id": by_section["section_id"].iloc[c],
+                "zone": zone_names["name"].iloc[c],
+                "district": zone_names["district_name"].iloc[c],
+                "lon": round(points.iloc[c].x, 6),
+                "lat": round(points.iloc[c].y, 6),
+                # Population with no centre within d0 that this site alone covers
+                "covered_population": int(population[uncovered & (d_city[:, c] <= d0)].sum()),
+            }
+            for c in opened
+        ]
+        k = entry["k"]
+        summary["models"].setdefault(name, []).append({**entry, **metrics, "sites": sites})
+        scenarios["models"].setdefault(name, {})[str(k)] = {
+            "sections": np.round(a, 3).tolist(),
+            "zones": np.round(a_zone.reindex(zones["zone_id"]).to_numpy(), 3).tolist(),
+        }
+        return metrics
+
     for name, (exact, greedy, uses_threshold) in LOCATION_MODELS.items():
         extra = {"d0": d0} if uses_threshold else {}
-        summary["models"][name] = []
-        scenarios["models"][name] = {}
         for k in range(1, NEW_CENTRES_MAX + 1):
             t0 = time.perf_counter()
             best = exact(population, current, d_city, k, **extra)
@@ -605,21 +764,10 @@ def _optimization(
             t0 = time.perf_counter()
             fast = greedy(population, current, d_city, k, **extra)
             t_greedy = time.perf_counter() - t0
-            metrics, a, a_zone = evaluate(best.opened)
-            uncovered = current > d0
-            sites = [
-                {
-                    "section_id": by_section["section_id"].iloc[c],
-                    "zone": zone_names["name"].iloc[c],
-                    "district": zone_names["district_name"].iloc[c],
-                    "lon": round(points.iloc[c].x, 6),
-                    "lat": round(points.iloc[c].y, 6),
-                    # Population with no centre within d0 that this site alone covers
-                    "covered_population": int(population[uncovered & (d_city[:, c] <= d0)].sum()),
-                }
-                for c in best.opened
-            ]
-            summary["models"][name].append(
+            gap = round(1 - fast.gain / best.gain, 5) if best.gain else 0.0
+            metrics = record(
+                name,
+                best.opened,
                 {
                     "k": k,
                     "opened": len(best.opened),
@@ -627,29 +775,149 @@ def _optimization(
                     "seconds": round(t_exact, 3),
                     "greedy": {
                         "gain": round(fast.gain, 1),
-                        "gap": round(1 - fast.gain / best.gain, 5) if best.gain else 0.0,
+                        "gap": gap,
                         "seconds": round(t_greedy, 3),
                         "same_sites": set(fast.opened) == set(best.opened),
                     },
-                    **metrics,
-                    "sites": sites,
-                }
+                },
             )
-            scenarios["models"][name][str(k)] = {
-                "sections": np.round(a, 3).tolist(),
-                "zones": np.round(a_zone.reindex(zones["zone_id"]).to_numpy(), 3).tolist(),
-            }
             log.info(
                 "%s k=%d: gain %.0f (greedy gap %.2f%%), Gini %.3f, no access %d (%.1f s)",
                 name,
                 k,
                 best.gain,
-                100 * summary["models"][name][-1]["greedy"]["gap"],
+                100 * gap,
                 metrics["gini"],
                 metrics["zero_access_population"],
                 t_exact,
             )
+
+    # Equity objective (section 3.4, D26): heuristics, cached because they
+    # take minutes. The objective is the same Gini as `evaluate` reports.
+    expansion = ExpansionThreeStepFCA(
+        demand["population"], supply["capacity"], d_supply, d_all, capacity, d0, DECAYS[decay]
+    )
+
+    def objective(opened: np.ndarray) -> float:
+        return weighted_gini(expansion.accessibility(opened)[in_city], population)
+
+    base = objective(np.array([], dtype=np.int64))
+    key = _equity_key(demand["population"], supply["capacity"], d_supply, d_all, capacity, d0)
+    solutions = _equity_solutions(
+        objective, d_all.shape[1], processed / EQUITY_CACHE, key, refresh=refresh
+    )
+    for k, found in enumerate(solutions, start=1):
+        best = min(("local_search", "annealing"), key=lambda m: found[m]["gini"])
+        opened = np.array(found[best]["opened"], dtype=np.int64)
+        gain = base - found[best]["gini"]
+        greedy_gain = base - found["greedy"]["gini"]
+        metrics = record(
+            "equity",
+            opened,
+            {
+                "k": k,
+                "opened": len(opened),
+                "gain": round(gain, 5),
+                "seconds": round(
+                    found["local_search"]["seconds"] + found["annealing"]["seconds"], 3
+                ),
+                "greedy": {
+                    "gain": round(greedy_gain, 5),
+                    "gap": round(1 - greedy_gain / gain, 5) if gain > 0 else 0.0,
+                    "seconds": found["greedy"]["seconds"],
+                    "same_sites": set(found["greedy"]["opened"]) == set(opened.tolist()),
+                },
+                "best_method": best,
+                "methods": {
+                    m: {f: v for f, v in found[m].items() if f != "opened"}
+                    | {"same_sites": set(found[m]["opened"]) == set(opened.tolist())}
+                    for m in ("greedy", "local_search", "annealing")
+                },
+            },
+        )
+        log.info(
+            "equity k=%d: Gini %.4f (greedy %.4f, local search %.4f, annealing %.4f), no access %d",
+            k,
+            found[best]["gini"],
+            found["greedy"]["gini"],
+            found["local_search"]["gini"],
+            found["annealing"]["gini"],
+            metrics["zero_access_population"],
+        )
     return summary, scenarios
+
+
+def _equity_key(*inputs) -> str:
+    """Fingerprint of everything the equity heuristics depend on."""
+    digest = hashlib.sha256()
+    for value in inputs:
+        digest.update(np.ascontiguousarray(np.asarray(value, dtype=np.float64)).tobytes())
+    settings = [EQUITY_VERSION, NEW_CENTRES_MAX, EQUITY_SEEDS, EQUITY_ANNEALING]
+    digest.update(json.dumps(settings, sort_keys=True).encode())
+    return digest.hexdigest()
+
+
+def _equity_solutions(objective, m: int, path, key: str, *, refresh: bool) -> list[dict]:
+    """Greedy, swap local search from the greedy solution and simulated
+    annealing (best of EQUITY_SEEDS) for k = 1..NEW_CENTRES_MAX (section 3.4).
+    Cached at `path` under `key`."""
+    if path.exists() and not refresh:
+        cached = json.loads(path.read_text("utf-8"))
+        if cached.get("key") == key:
+            return cached["solutions"]
+    log.info("Equity objective: running the heuristics (a few minutes)…")
+    t0 = time.perf_counter()
+    greedy_runs = equity_greedy(objective, m, NEW_CENTRES_MAX)
+    t_greedy = time.perf_counter() - t0
+    # The greedy solutions are nested, so they come from one run; its time is
+    # shared out by evaluations, which all cost the same.
+    total = greedy_runs[-1].evaluations
+    solutions = []
+    for k, greedy_k in enumerate(greedy_runs, start=1):
+        t0 = time.perf_counter()
+        local = swap_local_search(objective, m, greedy_k.opened)
+        t_local = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        runs = [
+            simulated_annealing(objective, m, k, seed=seed, **EQUITY_ANNEALING)
+            for seed in EQUITY_SEEDS
+        ]
+        t_annealing = time.perf_counter() - t0
+        annealing = min(runs, key=lambda r: r.value)
+        solutions.append(
+            {
+                "greedy": {
+                    "opened": greedy_k.opened.tolist(),
+                    "gini": greedy_k.value,
+                    "seconds": round(t_greedy * greedy_k.evaluations / total, 3),
+                    "evaluations": greedy_k.evaluations,
+                },
+                "local_search": {
+                    "opened": local.opened.tolist(),
+                    "gini": local.value,
+                    "seconds": round(t_local, 3),
+                    "evaluations": local.evaluations,
+                },
+                "annealing": {
+                    "opened": annealing.opened.tolist(),
+                    "gini": annealing.value,
+                    "seconds": round(t_annealing, 3),
+                    "evaluations": sum(r.evaluations for r in runs),
+                    "seeds": [r.value for r in runs],
+                },
+            }
+        )
+        log.info(
+            "equity k=%d: greedy %.4f, local search %.4f (%.0f s), annealing %.4f (%.0f s)",
+            k,
+            greedy_k.value,
+            local.value,
+            t_local,
+            annealing.value,
+            t_annealing,
+        )
+    path.write_text(json.dumps({"key": key, "solutions": solutions}), "utf-8")
+    return solutions
 
 
 def _zone_accessibility(zones, by_section: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
@@ -730,9 +998,11 @@ def _summary(city_name: str, by_zone, by_section, centres, moran_by_level: dict)
         },
         # Counted by census section (section 1.4).
         "zero_access_population": {c: int(population[by_section[c] == 0].sum()) for c in columns},
-        # sum_i P_i A_i: equals the total capacity when no supply is lost (section 1.3).
+        # sum_i P_i A_i (with the weighted demand for the age-weighted model,
+        # section 1.10): the capacity that reaches the city's sections (section 1.3).
         "supply_reached": {
-            c: round(float((population * by_section[c]).sum() / PER_POPULATION), 2) for c in columns
+            c: round(float((_demand_of(by_section, c) * by_section[c]).sum() / PER_POPULATION), 2)
+            for c in columns
         },
         "total_capacity": float(centres["capacity"].sum()),
         "moran": moran_by_level,
@@ -743,6 +1013,14 @@ def _summary(city_name: str, by_zone, by_section, centres, moran_by_level: dict)
             for level, df in (("sections", by_section), ("zones", by_zone))
         },
     }
+
+
+def _demand_of(by_section: gpd.GeoDataFrame, column: str) -> pd.Series:
+    """Demand behind an indicator: weighted population for the age-weighted
+    model, population for the rest."""
+    if column.startswith(f"access_{AGE_WEIGHTED_METHOD}_"):
+        return by_section["weighted_population"]
+    return by_section["population"]
 
 
 def _to_web(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:

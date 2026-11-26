@@ -219,14 +219,15 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 ## D18 · Robustez del I de Moran: logaritmo e influencia máxima
 - **Fecha:** 2026-11-23
 - **Estado:** provisional
-- **Decisión:** el I de Moran sobre $A_i$ sigue siendo el resultado principal. Como análisis de robustez, se calcula también sobre $\ln(1 + A_i)$, con $A_i$ en médicos por cada 10 000 habitantes, y se informa de la mayor cuota de una zona en $\sum_i z_i^2$ (`metodologia.md`, sección 2.2). Responde en parte a la pregunta abierta 9.
+- **Decisión:** el I de Moran sobre $A_i$ sigue siendo el resultado principal. Como análisis de robustez, se calcula también sobre $\ln(1 + A_i)$, con $A_i$ en médicos por cada 10 000 habitantes, y se informa de la mayor cuota de una zona en $\sum_i z_i^2$ (`metodologia.md`, sección 2.2). Resuelve la pregunta abierta 9.
 - **Motivo:**
   - Con $S_j = 1$, una sola sección (El Pardo) aportaba el 42 % de $\sum_i z_i^2$ y hundía el I. Hace falta un diagnóstico que lo detecte y una versión del estadístico menos sensible a los atípicos.
   - El logaritmo conserva la magnitud de las diferencias (los rangos la pierden) y admite zonas con acceso nulo gracias al $1 +$.
 - **Limitación:** $\ln(1 + A_i)$ depende de las unidades de $A_i$: con valores grandes se parece a $\ln A_i$ y comprime mucho; con valores pequeños se parece a $A_i$ y casi no comprime. Por eso se fijan las unidades del indicador.
 - **Alternativas descartadas por ahora:**
-  - Rangos: más robustos y sin dependencia de unidades, pero pierden la magnitud. Se pueden añadir como segunda comprobación.
+  - Rangos: más robustos y sin dependencia de unidades, pero pierden la magnitud. Se descartan al cerrar la pregunta abierta 9 (2026-11-25): el logaritmo y la influencia máxima bastan para detectar los atípicos y ver si cambian la conclusión.
   - Excluir zonas aisladas con poca población: exige un criterio de exclusión que habría que justificar.
+- **Resultado (2026-11-25, con el 3SFCA):** por barrio, la influencia máxima marca los dos únicos I significativos (Pavones, 12,9 %, con el gaussiano de 1000 m; El Goloso, 13,6 %, con el binario de 2000 m), y los dos dejan de ser significativos sobre el logaritmo. Por sección, todo es robusto (`metodologia.md`, pregunta abierta 9).
 
 <a id="d19"></a>
 
@@ -349,6 +350,46 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - Encaja con el hallazgo de [D21](#d21): la plantilla de cada centro va acorde con su población, y lo que marca la diferencia es dónde están los centros.
   - Las secciones como candidatos ya están sobre la red, son más densas donde vive la gente y no necesitan datos nuevos.
 - **Alternativas:**
-  - **Reubicar la misma plantilla** entre centros actuales y nuevos. Mide cuánto se pierde por la ubicación actual, pero no es un plan aplicable. Queda como escenario de comparación (sección 3.4).
+  - **Reubicar la misma plantilla** entre centros actuales y nuevos. Mide cuánto se pierde por la ubicación actual, pero no es un plan aplicable. Queda como escenario de comparación (sección 3.5).
   - **Solares de equipamiento reales** como candidatos: más realistas, pero hace falta encontrar y limpiar ese dato (pregunta abierta 7).
   - **Rejilla regular:** no aporta nada frente a las secciones y pone candidatos en zonas sin vivienda.
+
+<a id="d26"></a>
+
+## D26 · Objetivo de equidad: minimizar el Gini del 3SFCA con heurísticas
+- **Fecha:** 2026-11-25
+- **Estado:** provisional
+- **Decisión:** añadir un tercer modelo de localización que elige los $k$ centros nuevos que dejan el menor Gini ponderado por población del 3SFCA por sección (gaussiano, 1500 m), en el mismo escenario de ampliación de [D25](#d25) (`metodologia.md`, sección 3.4). Se resuelve con un voraz, una búsqueda local por intercambio desde el voraz y un recocido simulado desde soluciones al azar, y se presenta la mejor solución encontrada.
+- **Motivo:**
+  - El Gini es la medida de desigualdad que ya se usa en todo el trabajo, así que el objetivo y su evaluación hablan el mismo idioma.
+  - El MCLP y la p-mediana no miran el reparto, y con ellos el Gini no baja de forma monótona (hallazgos de «Centros nuevos»).
+  - El objetivo no es lineal ni submodular, así que es el caso natural para comparar heurísticas, que era un objetivo del bloque 3 desde el principio.
+  - La reescritura del 3SFCA con matrices dispersas y el Gini por ordenación hacen que cada evaluación cueste menos de un milisegundo, y así las heurísticas caben en el pipeline.
+- **Alternativas descartadas por ahora:**
+  - **Maximizar el acceso mínimo** (criterio de Rawls): con 10 centros siguen quedando secciones sin ningún centro a 1500 m, así que el mínimo es 0 para cualquier solución y el objetivo no distingue entre ellas.
+  - **Índice de Atkinson o desviación logarítmica media (Theil L):** con $\varepsilon \ge 1$ el de Atkinson, y la desviación logarítmica siempre, no están definidos con acceso 0, que tienen 264 000 personas. El Theil T sí lo está, pero no aporta nada claro frente al Gini, que ya es la medida del resto del trabajo.
+  - **Gini por barrio:** depende de cómo se agrupan las secciones (MAUP); la sección es el nivel de referencia.
+  - **GRASP:** otra metaheurística posible; con dos métodos que se contrastan entre sí basta por ahora.
+  - **Combinar equidad y cobertura** (Gini con un mínimo de población cubierta, o frontera de Pareto): queda como extensión (sección 3.5).
+- **Resultado:** con 10 centros, el Gini por sección baja a 0,242 (MCLP: 0,260), pero quedan 47 000 personas más sin acceso que con el MCLP: a partir del cuarto centro, el modelo prefiere barrios densos ya cubiertos con poco acceso por habitante (`metodologia.md`, hallazgos de «Equidad»).
+
+<a id="d27"></a>
+
+## D27 · Demanda ponderada por edad, con la frecuentación del Observatorio de Resultados
+- **Fecha:** 2026-11-26
+- **Estado:** provisional
+- **Resuelve:** la pregunta abierta 6 de `metodologia.md`.
+- **Decisión:** añadir un modelo de acceso más, el 3SFCA con la demanda de cada sección ponderada por edad (`metodologia.md`, sección 1.10). Los pesos son la frecuentación relativa de tres grupos (0 a 13, 14 a 64 y 65 o más años), estimada con los centros de toda la Comunidad en el Observatorio de Resultados:
+  - pediatría: consultas de pediatría entre la población asignada de 0 a 13 años;
+  - adultos y mayores: mínimos cuadrados no negativos de las consultas de medicina de familia de cada centro sobre su población asignada de 14 a 64 y de 65 o más.
+
+  Se normalizan para que la demanda del municipio sume su población. El 3SFCA sin ponderar sigue siendo el indicador principal; el ponderado se calcula para todos los umbrales y decaimientos y se compara con él.
+- **Motivo:**
+  - Los mayores van más al médico, y el acceso sin ponderar trata igual a un barrio de jubilados que a uno de veinteañeros.
+  - El Observatorio ya se descarga para la validación ([D19](#d19)): no hace falta ninguna fuente nueva, y los pesos son de la propia Comunidad y del mismo año.
+  - Tres grupos son los que los datos identifican: con tramos más finos (65 a 74 y 75 o más) la regresión da estimaciones inestables, con los de 75 o más por debajo de los de 65 a 74.
+- **Alternativas descartadas por ahora:**
+  - **Frecuentación nacional por edad del SIAP** (Ministerio de Sanidad): no es de Madrid y habría que añadir una fuente. Sirve para contrastar los pesos.
+  - **Pesos de fórmulas de capitación** de la bibliografía: de otros sistemas sanitarios, y suelen incluir sexo y morbilidad, que aquí no hay.
+  - **Separar la oferta de pediatría y la de medicina de familia,** cada una con su población: más preciso para los niños, pero cambia también la oferta; queda como extensión (sección 2.4).
+- **Resultado (2026-11-26):** pesos de 1,09 (0 a 13 años), 0,80 (14 a 64) y 1,63 (65 o más), con $R^2 = 0{,}83$ en 261 centros. El acceso apenas cambia: mismo Gini por sección (0,281), correlación de 0,99 entre barrios y validación algo mejor (0,586 frente a 0,579). Sirve como prueba de robustez del indicador principal (`metodologia.md`, hallazgos).

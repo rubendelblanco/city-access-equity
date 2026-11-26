@@ -63,8 +63,16 @@ def test_raises_when_no_year_covers_every_section(tmp_path):
         read_section_atlas(_write(tmp_path, rows), ["2807901001", "2807901002"], MEASURES)
 
 
-def test_rejects_unexpected_number_format(tmp_path):
-    rows = _full_year(2024, {"2807901001": ("31,5", "1.000")})
+def test_reads_decimal_commas(tmp_path):
+    rows = _full_year(2024, {"2807901001": ("4,3", "1.234,5")})
+    values, _ = read_section_atlas(_write(tmp_path, rows), ["2807901001"], MEASURES)
+    assert values["median"].tolist() == [4.3]
+    assert values["mean"].tolist() == [1234.5]
+
+
+@pytest.mark.parametrize("value", ["31,5%", "1,234.5", "12.34"])
+def test_rejects_unexpected_number_format(tmp_path, value):
+    rows = _full_year(2024, {"2807901001": (value, "1.000")})
     with pytest.raises(ValueError, match="Unexpected values"):
         read_section_atlas(_write(tmp_path, rows), ["2807901001"], MEASURES)
 

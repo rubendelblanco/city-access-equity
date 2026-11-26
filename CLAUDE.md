@@ -46,6 +46,6 @@ TFG de Matemática Computacional: equidad espacial en el acceso a recursos públ
 
 ## Comandos
 
-- Pipeline: `uv run python -m city_resources.pipeline madrid` (desde `backend/`). Descarga los datos, calcula y deja GeoParquet en `data/processed/<city>/` y GeoJSON en `frontend/public/data/<city>/`. Usa caché; `--refresh` lo rehace todo. La primera vez tarda unos 15 minutos: la descarga de la red de OpenStreetMap (7 km alrededor del municipio) y las distancias a los candidatos de la optimización.
+- Pipeline: `uv run python -m city_resources.pipeline madrid` (desde `backend/`). Descarga los datos, calcula y deja GeoParquet en `data/processed/<city>/` y GeoJSON en `frontend/public/data/<city>/`. Usa caché; `--refresh` lo rehace todo. La primera vez tarda unos 20 minutos: la descarga de la red de OpenStreetMap (7 km alrededor del municipio), las distancias a los candidatos de la optimización y las heurísticas del objetivo de equidad. Las tres cosas quedan en caché.
 - Backend: `uv run pytest`, `uv run ruff check`, `uv run uvicorn city_resources.api.main:app --reload` (desde `backend/`)
 - Frontend: `npm run dev`, `npm run check`, `npm run build` (desde `frontend/`). En desarrollo, `/api` se redirige a `:8000`.

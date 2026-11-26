@@ -14,10 +14,11 @@ from shapely.geometry.base import BaseGeometry
 
 # Atlas de Distribución de Renta de los Hogares (ADRH) tables by census section
 # (one table per province and topic: "Indicadores de renta media y mediana",
-# "Indicadores demográficos"…). All share the same long layout. Counts and
-# euros are whole numbers with a dot as thousands separator; "." or an empty
-# cell means no data.
-_ADRH_VALUE = re.compile(r"\d{1,3}(\.\d{3})*")
+# "Indicadores demográficos"…). All share the same long layout. Numbers use a
+# dot as thousands separator and a comma as decimal separator (counts and
+# euros are whole, percentages like "4,3" are not); "." or an empty cell
+# means no data.
+_ADRH_VALUE = re.compile(r"\d{1,3}(\.\d{3})*(,\d+)?")
 _ADRH_MISSING = (".", "")
 # Full INE census section code: province (2) + municipality (3) + district (2)
 # + section (3), e.g. "2807901001".
@@ -59,7 +60,12 @@ def read_section_atlas(
     if not malformed.empty:
         raise ValueError(f"Unexpected values in {path.name}: {malformed.unique()[:5].tolist()}")
     df = df[present].assign(
-        value=lambda d: d["value"].str.replace(".", "", regex=False).astype(float)
+        value=lambda d: (
+            d["value"]
+            .str.replace(".", "", regex=False)
+            .str.replace(",", ".", regex=False)
+            .astype(float)
+        )
     )
 
     table = df.pivot_table(

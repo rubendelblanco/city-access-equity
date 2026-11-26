@@ -91,6 +91,30 @@ ASSIGNED_POPULATION_BANDS = [
     "Población asignada 14-64 años",
     "Población asignada igual o mayor de 65 años",
 ]
+ASSIGNED_COLUMNS = [
+    "assigned_population",
+    "assigned_children",
+    "assigned_adults",
+    "assigned_older",
+]
+# The same bands grouped as the age-weighted demand needs them (section 1.10, D27).
+ASSIGNED_POPULATION_GROUPS = {
+    "Población asignada 0-2 años": "children",
+    "Población asignada 3-6 años": "children",
+    "Población asignada 7-13 años": "children",
+    "Población asignada 14-64 años": "adults",
+    "Población asignada igual o mayor de 65 años": "older",
+}
+# Yearly visits per centre, used to estimate the visit rate of each age group (D27).
+VISIT_INDICATORS = {
+    "Número de consultas totales en el año Pediatría": "paediatric_visits",
+    "Número de consultas totales en el año Medicina de familia": "family_visits",
+}
+# INE section indicators giving the age structure of the neighbouring sections (D27).
+SECTION_AGE_SHARE_INDICATORS = {
+    "share_under_18": "Porcentaje de población menor de 18 años",
+    "share_65_plus": "Porcentaje de población de 65 y más años",
+}
 # Hand-built table: which health centre serves each zona básica de salud
 # (docs/datos.md, D21). Lives next to the city configuration.
 HEALTH_ZONES_TABLE = "madrid_health_zones.csv"
@@ -389,9 +413,10 @@ def load_health_centres(city: CityConfig, raw_dir: Path) -> gpd.GeoDataFrame:
         lambda n: _normalize_name(ASSIGNED_POPULATION_NAME_ALIASES.get(n, n))
     )
     # Float, so that centres missing from the Observatorio stay as NaN.
-    centres["assigned_population"] = keys.map(assigned).astype(float)
+    for column in ASSIGNED_COLUMNS:
+        centres[column] = keys.map(assigned[column]).astype(float)
     columns = ["facility_id", "name", "kind", "capacity", "family_doctors", "paediatricians"]
-    return centres[[*columns, "nurses", "assigned_population", "geometry"]]
+    return centres[[*columns, "nurses", *ASSIGNED_COLUMNS, "geometry"]]
 
 
 def load_neighbour_centres(
@@ -470,10 +495,11 @@ def load_neighbour_centres(
     counts = ["family_doctors", "paediatricians", "nurses"]
     centres[counts] = centres[counts].astype(int)
     centres["capacity"] = (centres["family_doctors"] + centres["paediatricians"]).astype(float)
-    centres["assigned_population"] = np.nan
+    for column in ASSIGNED_COLUMNS:
+        centres[column] = np.nan
     columns = ["facility_id", "name", "kind", "capacity", "family_doctors", "paediatricians"]
     return (
-        centres[[*columns, "nurses", "assigned_population", "geometry"]]
+        centres[[*columns, "nurses", *ASSIGNED_COLUMNS, "geometry"]]
         .sort_values("facility_id")
         .reset_index(drop=True)
     )
@@ -517,8 +543,9 @@ def load_neighbour_sections(
     (D24, section 1.9). The caller picks the ones whose demand point is in the band.
 
     Columns: section_id (full INE code), municipality_name, population,
-    population_date, geometry (metric CRS). Boundaries and population are from
-    the same year, so that the codes match.
+    population_date, share_under_18 and share_65_plus (fractions, for the
+    age-weighted demand of section 1.10), geometry (metric CRS). Boundaries
+    and population are from the same year, so that the codes match.
     """
     area = boundary.buffer(max_distance_m)
     sections, year = ine.read_census_sections(
@@ -530,15 +557,20 @@ def load_neighbour_sections(
     population, _ = ine.read_section_atlas(
         raw_dir / city.sources["section_demographics"].file,
         sections["section_code"],
-        {"population": SECTION_POPULATION_INDICATOR},
+        {"population": SECTION_POPULATION_INDICATOR, **SECTION_AGE_SHARE_INDICATORS},
         year=year,
     )
+    shares = population[list(SECTION_AGE_SHARE_INDICATORS)].to_numpy() / 100
+    if (shares < 0).any() or (shares.sum(axis=1) > 1).any():
+        raise ValueError("Age shares of the neighbouring sections out of range")
     return gpd.GeoDataFrame(
         {
             "section_id": sections["section_code"],
             "municipality_name": sections["municipality_name"],
             "population": population["population"].astype(int).to_numpy(),
             "population_date": f"{year}-01-01",
+            "share_under_18": shares[:, 0],
+            "share_65_plus": shares[:, 1],
         },
         geometry=sections.geometry,
         crs=sections.crs,
@@ -576,30 +608,70 @@ def parse_staffing_rows(rows: list[list[str | None]]) -> pd.DataFrame:
     return result
 
 
-def _load_assigned_population(path: Path) -> pd.Series:
-    """Assigned population per centre (sum of the age bands), indexed by
-    normalized centre name."""
+def _load_assigned_population(path: Path) -> pd.DataFrame:
+    """Assigned population per centre, indexed by normalized centre name, with
+    columns ASSIGNED_COLUMNS: the total (sum of the age bands) and the
+    children, adults and older people of section 1.10."""
+    bands = _read_observatory_counts(path, list(ASSIGNED_POPULATION_BANDS))
+    incomplete = bands.index[bands.isna().any(axis=1)].tolist()
+    if incomplete:
+        raise ValueError(f"Centres without every assigned population band: {incomplete}")
+    groups = bands.T.groupby(ASSIGNED_POPULATION_GROUPS).sum().T
+    result = pd.DataFrame(
+        {
+            "assigned_population": bands.sum(axis=1),
+            "assigned_children": groups["children"],
+            "assigned_adults": groups["adults"],
+            "assigned_older": groups["older"],
+        }
+    )
+    result.index = result.index.map(_normalize_name)
+    if result.index.duplicated().any():
+        raise ValueError("Duplicated centre names in the Observatorio file")
+    return result
+
+
+def load_primary_care_activity(city: CityConfig, raw_dir: Path) -> pd.DataFrame:
+    """Assigned population by age group and yearly visits of every primary
+    care centre in the region with all of them (Observatorio de Resultados),
+    to estimate the visit rate of each age group (section 1.10, D27).
+
+    Columns: centre (Observatorio name), children, adults, older,
+    paediatric_visits, family_visits.
+    """
+    path = raw_dir / city.sources["health_centre_assigned_population"].file
+    counts = _read_observatory_counts(path, [*ASSIGNED_POPULATION_BANDS, *VISIT_INDICATORS])
+    counts = counts.dropna()
+    groups = counts[list(ASSIGNED_POPULATION_BANDS)].T.groupby(ASSIGNED_POPULATION_GROUPS).sum().T
+    visits = counts[list(VISIT_INDICATORS)].rename(columns=VISIT_INDICATORS)
+    return (
+        pd.concat([groups[["children", "adults", "older"]], visits], axis=1)
+        .rename_axis("centre")
+        .reset_index()
+    )
+
+
+def _read_observatory_counts(path: Path, indicators: list[str]) -> pd.DataFrame:
+    """Whole-number indicators of the Observatorio file, one row per centre and
+    one column per indicator (NaN where a centre has no value)."""
     # Values are text: other indicators carry percentages ("77,23%"), so only
-    # the age band rows are converted. Counts use "." as thousands separator.
+    # the requested rows are converted. Counts use "." as thousands separator.
     df = pd.read_csv(path, sep=";", encoding="cp1252", dtype=str)
     # The value column is named after the year ("Resultado 2025").
     value = next(c for c in df.columns if c.startswith("Resultado"))
-    bands = df[
+    rows = df[
         (df["Apartado"] == ASSIGNED_POPULATION_SECTION)
-        & df["Indicador"].isin(ASSIGNED_POPULATION_BANDS)
-    ].copy()
-    counts = bands.groupby("Centro de Salud")["Indicador"].nunique()
-    incomplete = counts[counts != len(ASSIGNED_POPULATION_BANDS)].index.tolist()
-    if incomplete:
-        raise ValueError(f"Centres without every assigned population band: {incomplete}")
-    if not bands[value].str.fullmatch(r"\d{1,3}(\.\d{3})*").all():
-        raise ValueError("Unexpected number format in the assigned population")
-    bands[value] = bands[value].str.replace(".", "", regex=False).astype(int)
-    totals = bands.groupby("Centro de Salud")[value].sum()
-    totals.index = totals.index.map(_normalize_name)
-    if totals.index.duplicated().any():
-        raise ValueError("Duplicated centre names in the Observatorio file")
-    return totals
+        & df["Indicador"].isin(indicators)
+        & df["Centro de Salud"].notna()
+    ]
+    rows = rows[rows[value].notna()]
+    if not rows[value].str.fullmatch(r"\d{1,3}(\.\d{3})*").all():
+        raise ValueError("Unexpected number format in the Observatorio counts")
+    numbers = rows[value].str.replace(".", "", regex=False).astype(float)
+    table = rows.assign(number=numbers).pivot_table(
+        index="Centro de Salud", columns="Indicador", values="number", aggfunc="first"
+    )
+    return table.reindex(columns=indicators)
 
 
 def _normalize_name(name: str) -> str:

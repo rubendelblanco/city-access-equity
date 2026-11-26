@@ -77,6 +77,16 @@ def test_gini_weights_match_repeated_observations() -> None:
     assert weighted == pytest.approx(repeated)
 
 
+def test_gini_matches_the_pairwise_definition() -> None:
+    # Section 2.1 by its double sum, with ties and zero weights.
+    a = RNG.integers(0, 6, 40).astype(float)
+    p = RNG.integers(0, 10, 40).astype(float)
+    pairwise = (p[:, None] * p[None, :] * np.abs(a[:, None] - a[None, :])).sum() / (
+        2 * p.sum() ** 2 * (p @ a / p.sum())
+    )
+    assert weighted_gini(a, p) == pytest.approx(pairwise)
+
+
 def test_aggregate_to_zones_hand_example() -> None:
     # Section 1.4: zone "a" has two sections, zone "b" one.
     zones, access, population = aggregate_to_zones(
