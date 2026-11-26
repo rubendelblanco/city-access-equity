@@ -1,8 +1,8 @@
 # Registro de decisiones
 
-Cada decisión no trivial (de método, de datos o de alcance) se apunta aquí con su motivo. Sirve para no volver a discutir lo mismo y como material para la memoria (justificación de la metodología).
+Cada decisión no trivial (de método, de datos o de alcance) se apunta aquí con su motivo. Sirve para no volver a discutir lo mismo y como justificación de la metodología.
 
-**Estados:** `provisional` (pendiente de validar; puede cambiar cuando haya tutor) · `aceptada` · `sustituida por Dn`.
+**Estados:** `provisional` (pendiente de validar; puede cambiar) · `aceptada` · `sustituida por Dn`.
 
 Las decisiones no se borran: si cambian, se marcan como sustituidas y se añade una nueva.
 
@@ -53,9 +53,9 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 
 <a id="d4"></a>
 
-## D4 · El núcleo del TFG son los modelos; el monitor es la capa de presentación
+## D4 · El núcleo del proyecto son los modelos; el monitor es la capa de presentación
 - **Fecha:** 2026-11-19
-- **Estado:** provisional (validar con el futuro tutor)
+- **Estado:** provisional
 - **Decisión:** el peso del trabajo recae en la medición (2SFCA), la desigualdad (Gini, Moran/LISA) y la optimización (p-mediana, MCLP). El monitor visualiza los resultados.
 - **Motivo:** un monitor que solo cuente recursos tiene poco contenido de matemática computacional.
 
@@ -92,15 +92,14 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 
 <a id="d9"></a>
 
-## D9 · Adelantar el trabajo antes de tener tutor, como propuesta modular
+## D9 · Un prototipo modular, con decisiones provisionales
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
-- **Decisión:** se trabaja desde ahora, sin tutor asignado (quedan unos curso y medio de grado), con el objetivo de presentar una propuesta y un prototipo cuando toque elegir tutor.
-- **Motivo:** si la propuesta se acepta, aunque sea parcialmente, se ahorra trabajo después. Que sea modular permite aprovechar los bloques que interesen al tutor.
+- **Decisión:** el proyecto se plantea como un prototipo modular para comprobar si la idea funciona con datos reales. Los bloques se pueden usar por separado.
+- **Motivo:** comprobar pronto si la idea es viable importa más que cerrar todos los bloques. Que sea modular permite aprovechar cada bloque por su cuenta.
 - **Consecuencias:**
-  - El enfoque puede cambiar cuando haya tutor; las decisiones de método se mantienen como `provisional`.
+  - Las decisiones de método se mantienen como `provisional`, con sus alternativas documentadas, para poder cambiar de enfoque sin rehacer nada.
   - Hay que priorizar un prototipo demostrable (centros de salud) frente a cerrar todos los bloques.
-  - Pendiente: revisar la normativa de TFG de la facultad sobre el trabajo previo a la asignación.
 
 <a id="d10"></a>
 
@@ -142,14 +141,14 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 | Cuentas, escenarios guardados, escrituras concurrentes | Migrar a PostgreSQL + PostGIS |
 | Hace falta un panel de administración o usuarios | Reconsiderar Django |
 
-- **Motivo:** el TFG se evalúa por los modelos, así que conviene aislarlos. Este plan sirve además para el apartado de trabajo futuro de la memoria.
+- **Motivo:** el valor del proyecto está en los modelos, así que conviene aislarlos. Este plan sirve además como lista de trabajo futuro.
 
 <a id="d13"></a>
 
 ## D13 · Idioma: desarrollo en inglés, documentación en español
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
-- **Decisión:** todo lo relativo al desarrollo va **siempre en inglés**: código, identificadores, comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama. La documentación (`docs/`, README, CLAUDE.md), la memoria y los textos visibles de la interfaz van en español.
+- **Decisión:** todo lo relativo al desarrollo va **siempre en inglés**: código, identificadores, comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama. La documentación (`docs/`, CLAUDE.md) y los textos visibles de la interfaz van en español. *El README pasa al inglés en [D30](#d30).*
 - **Motivo:** convención estándar del desarrollo de software. Facilita reutilizar el código, que lo lean otras personas y usarlo como portfolio.
 - **Consecuencia:** el paquete pasa a llamarse `city_resources` (antes `recursos_ciudad`) y sus subpaquetes se renombran (`modelos` → `models`, `datos` → `sources`, `almacen` → `storage`, `ciudades` → `cities`).
 
@@ -254,7 +253,7 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Motivo:**
   - La validación ([D19](#d19)) muestra que la demanda que el 2SFCA atribuye a cada centro no se parece a la población asignada real (correlación de rangos de 0,03), por el doble recuento de quien tiene varios centros cerca. Repartiendo la demanda, como hace el 3SFCA, sube a 0,58 en la exploración.
   - Conserva lo bueno del 2SFCA: la misma unidad (médicos por 10 000 habitantes), la conservación de la oferta y la misma población sin acceso.
-  - Mantener las dos versiones permite enseñar en la memoria el problema y su corrección, y que el futuro tutor cambie la elección sin rehacer nada ([D9](#d9)).
+  - Mantener las dos versiones permite enseñar el problema y su corrección, y cambiar la elección sin rehacer nada ([D9](#d9)).
 - **Alternativas descartadas por ahora:**
   - 2SFCA con modelo de Huff (Luo, 2014): reparte la demanda sin contar la distancia dos veces. En la exploración valida casi igual; se puede añadir como tercera variante.
   - Incluir el tamaño del centro en la elección: tiene sentido para hospitales, no para la atención primaria, donde la asignación es por zona.
@@ -429,3 +428,12 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
   - **2000 m:** ajusta algo mejor en la validación, pero son más de 30 minutos a ritmo lento, y 1500 m ya cubren casi el percentil 90 de la distancia al centro asignado.
   - **Calibrar $d_0$ con la validación:** el ajuste mejora poco de 1500 a 2000 m, y elegir el umbral solo por ajuste dejaría el indicador sin una interpretación clara.
   - **Tiempo en transporte público:** apenas acorta recorridos de 1 a 2 km y complica el modelo; queda para los hospitales.
+
+<a id="d30"></a>
+
+## D30 · Repositorio público en GitHub, con el README en inglés
+- **Fecha:** 2026-11-26
+- **Estado:** aceptada
+- **Decisión:** el proyecto se publica como repositorio público, `city-access-equity`. El `README.md` va en inglés, con capturas del mapa, y presenta el proyecto a cualquier lector. La documentación técnica de `docs/` sigue en español, y el desarrollo, en inglés ([D13](#d13)).
+- **Motivo:** el README es lo que lee quien llega al repositorio, y en inglés lo entiende cualquiera. Traducir toda la documentación no compensa por ahora.
+- **Alternativas descartadas por ahora:** traducir `docs/` al inglés; mantener el repositorio privado.

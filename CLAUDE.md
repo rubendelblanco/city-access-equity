@@ -1,8 +1,8 @@
-# tfg-recursos-ciudad
+# city-access-equity
 
-TFG de Matemática Computacional: equidad espacial en el acceso a recursos públicos (centros de salud, juntas municipales, equipamientos…) por barrio. Ciudad inicial: Madrid.
+Proyecto personal: equidad espacial en el acceso a recursos públicos (centros de salud, juntas municipales, equipamientos…) por barrio. Ciudad inicial: Madrid.
 
-**Contexto:** todavía no hay tutor asignado (faltan unos curso y medio). El trabajo se adelanta como propuesta modular para presentarla al futuro tutor ([D9](docs/decisiones.md#d9)). Prioriza lo que se pueda demostrar y no des por cerrado un enfoque que el tutor podría cambiar.
+**Contexto:** prototipo modular para comprobar si la idea funciona con datos reales ([D9](docs/decisiones.md#d9)). Prioriza lo que se pueda demostrar y deja las decisiones de método como provisionales, con sus alternativas. El repositorio es público ([D30](docs/decisiones.md#d30)).
 
 ## Reglas que siempre aplican
 
@@ -12,17 +12,18 @@ TFG de Matemática Computacional: equidad espacial en el acceso a recursos públ
 - Cada implementación de un modelo tiene que corresponder exactamente a su formulación en `docs/metodologia.md`. Si hay que cambiar la fórmula, se cambia primero el documento.
 - **Idioma ([D13](docs/decisiones.md#d13)), sin excepciones:**
   - **Todo lo relativo al desarrollo, SIEMPRE en inglés:** código, identificadores (variables, funciones, clases, módulos, paquetes, archivos de código), comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama.
-  - **En español:** la documentación (`docs/`, `README`, `CLAUDE.md`), la memoria del TFG y los textos que ve el usuario en la interfaz.
+  - **En español:** la documentación (`docs/`, `CLAUDE.md`) y los textos que ve el usuario en la interfaz.
+  - **En inglés también:** el `README.md`, que es la presentación pública del repositorio ([D30](docs/decisiones.md#d30)).
 
 ## Dónde está cada cosa (léelo cuando la tarea lo requiera)
 
 | Si vas a… | Lee antes |
 |---|---|
-| Entender el objetivo y el alcance del TFG | `docs/planteamiento.md` |
+| Entender el objetivo y el alcance del proyecto | `docs/planteamiento.md` |
 | Descargar, limpiar o usar cualquier fuente de datos | `docs/datos.md` |
 | Implementar o modificar un modelo (accesibilidad, desigualdad, optimización) | `docs/metodologia.md` |
 | Proponer un cambio de enfoque, o saber por qué algo se hizo así | `docs/decisiones.md` |
-| Repasar lo hecho o preparar su defensa | `docs/guia-estudio.md` |
+| Repasar lo hecho o explicarlo | `docs/guia-estudio.md` |
 
 ## Mantener la documentación al día
 
@@ -41,7 +42,7 @@ TFG de Matemática Computacional: equidad espacial en el acceso a recursos públ
   - `cities/`: un `.toml` por ciudad
 - `frontend/`: Svelte 5 + TypeScript + Vite, MapLibre GL JS (imperativo, sin wrappers) y Observable Plot
 - `notebooks/`: exploración
-- `docs/`: documentación y memoria
+- `docs/`: documentación
 - `data/`: `raw/` y `processed/<city>/`
 
 ## Comandos

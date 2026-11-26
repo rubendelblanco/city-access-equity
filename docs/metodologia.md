@@ -1,10 +1,9 @@
 # Metodología
 
-Formulación matemática de los modelos del TFG. **El código debe implementar exactamente lo que se describe aquí.** Si hay que cambiar un modelo, primero se actualiza este documento (y, si la decisión es relevante, se registra en `decisiones.md`).
+Formulación matemática de los modelos del proyecto. **El código debe implementar exactamente lo que se describe aquí.** Si hay que cambiar un modelo, primero se actualiza este documento (y, si la decisión es relevante, se registra en `decisiones.md`).
 
-Este documento sirve también como borrador del capítulo de metodología de la memoria.
 
-> Las referencias bibliográficas están por verificar antes de citarlas en la memoria.
+> Las referencias bibliográficas están por verificar, salvo las marcadas como comprobadas.
 
 ---
 
@@ -396,7 +395,7 @@ Si el cociente es menor que 1, el grupo vive, en promedio, en secciones peor ser
 
 ### 2.5 Posible extensión: regionalización
 
-Agrupar secciones contiguas en regiones homogéneas en acceso, con algoritmos como SKATER o max-p (paquete `spopt` de PySAL). Las regiones resultantes no dependerían de los límites administrativos, lo que da una respuesta al problema de la unidad espacial (MAUP, sección 1.4). Queda como trabajo futuro: es interesante, pero no es central para el TFG.
+Agrupar secciones contiguas en regiones homogéneas en acceso, con algoritmos como SKATER o max-p (paquete `spopt` de PySAL). Las regiones resultantes no dependerían de los límites administrativos, lo que da una respuesta al problema de la unidad espacial (MAUP, sección 1.4). Queda como trabajo futuro: es interesante, pero no es central para el proyecto.
 
 ---
 
@@ -745,7 +744,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
   - **Por barrio:** sale negativo ($I = -0{,}123$, $p = 0{,}003$), pero **es un artefacto de un valor atípico**. El barrio de El Pardo (un pueblo aislado en el monte con su propio centro y 3 485 habitantes) concentra el 70 % de $\sum_i z_i^2$, y sus vecinos tienen acceso nulo. Sin El Pardo, $I = +0{,}094$; calculado sobre los rangos, $I = 0{,}052$ ($p = 0{,}12$, no significativo). Conclusión: por barrio no hay una autocorrelación robusta, porque la media del barrio diluye las bolsas que sí aparecen por sección.
   - **El mismo atípico por sección:** la sección del pueblo de El Pardo tiene $A_i = 8{,}78$ (la mediana es 0,39) y concentra el 42 % de $\sum_i z_i^2$. Aun así, el resultado por sección es robusto: sobre los rangos, $I = 0{,}73$. Ver la pregunta abierta 9.
   - **Validación:** el I global y la matriz de pesos coinciden exactamente con PySAL (`esda` y `libpysal`). El I local de `esda` difiere en un factor $(n-1)/n$, porque usa la varianza muestral; aquí se sigue la fórmula de Anselin con $m_2 = \frac{1}{n}\sum_i z_i^2$. Las clasificaciones coinciden en el 97,7 % de las zonas; la diferencia se debe a que las permutaciones aleatorias son distintas.
-- **Salamanca: barrios de renta alta con secciones de acceso bajo.** Llama la atención que salgan bolsas bajo-bajo en el distrito de Salamanca, pero son pocas: 13 de sus 124 secciones. En conjunto, el distrito tiene un acceso mediano algo superior al de la ciudad (0,41 frente a 0,39) y el centro más cercano a la misma distancia (unos 660 m). Las secciones bajas se explican por tres limitaciones del modelo, que conviene discutir en la memoria:
+- **Salamanca: barrios de renta alta con secciones de acceso bajo.** Llama la atención que salgan bolsas bajo-bajo en el distrito de Salamanca, pero son pocas: 13 de sus 124 secciones. En conjunto, el distrito tiene un acceso mediano algo superior al de la ciudad (0,41 frente a 0,39) y el centro más cercano a la misma distancia (unos 660 m). Las secciones bajas se explican por tres limitaciones del modelo, que conviene tener presentes:
   - **Densidad:** unos 27 000 hab./km², casi cinco veces la media de la ciudad. El 2SFCA mide la oferta por habitante que compite por ella, no la cercanía, así que un centro cercano pero muy compartido da un valor bajo.
   - **Capacidad:** con $S_j = 1$, los centros grandes de las zonas densas cuentan igual que los pequeños (pregunta abierta 2). *Con la capacidad real no se confirma: ver «Con capacidad real».*
   - **Demanda real:** el modelo supone que toda la población usa la sanidad pública. En zonas de renta alta, el uso de seguros privados reduce la demanda efectiva, así que el acceso real probablemente es mejor de lo que indica el índice. El cruce con la renta (sección 2.3) permitiría contrastarlo.
@@ -778,7 +777,7 @@ Padrón a 1 de octubre de 2026 (3 535 865 habitantes), 2 462 secciones y 130 cen
    - **Solo públicos:** la fuente municipal mezcla hospitales públicos y privados; hay que filtrarlos con otra fuente (ver `datos.md`).
    - **Asignación por área:** cada zona tiene un hospital de referencia, así que la pregunta 1 (acceso potencial frente a real) pesa todavía más.
 
-   Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un apartado de la memoria. Prioridad: después de resolver H1, que afecta a cualquier recurso.
+   Comparar los mapas de primaria y de hospitales (barrios bien servidos en uno y mal en el otro) podría ser un análisis aparte. Prioridad: después de resolver H1, que afecta a cualquier recurso.
 9. ~~**Valores atípicos en el I de Moran.** El I de Moran depende de $z_i^2$, así que una sola zona extrema (El Pardo) puede cambiarle el signo. Opciones: calcularlo también sobre rangos o sobre $\log(1 + A_i)$ como análisis de robustez, o tratar aparte las zonas aisladas con poca población. Habría que decidir qué se presenta como resultado principal.~~ *Resuelta: [D18](decisiones.md#d18). El resultado principal es el I sobre $A_i$; la robustez se comprueba con el I sobre $\log(1 + A_i)$ y la influencia máxima (sección 2.2), y los rangos se descartan. Con el 3SFCA y los datos actuales el procedimiento hace lo que se esperaba. Por sección, ninguna zona pesa más del 6,5 % y el I sobre el logaritmo es parecido al principal con todos los indicadores. Por barrio, los dos únicos I significativos dependen de un barrio: con el gaussiano de 1000 m, $I = -0{,}098$ ($p = 0{,}03$) y Pavones pesa el 12,9 %; con el binario de 2000 m, $I = 0{,}131$ ($p = 0{,}005$) y El Goloso pesa el 13,6 %. Sobre el logaritmo dejan de ser significativos ($p = 0{,}22$ y $p = 0{,}09$), así que no se presentan como hallazgo.*
 10. ~~**Variante del 2SFCA con competencia entre centros.**~~ *Resuelta: [D20](decisiones.md#d20), sección 1.7.* La validación ([D19](decisiones.md#d19)) muestra que el 2SFCA clásico no reparte la demanda como la realidad, y que repartirla entre los centros alcanzables (3SFCA, o 2SFCA con modelo de Huff) se acerca mucho más. Se decidió pasar al 3SFCA como indicador principal, manteniendo el 2SFCA calculado al lado.
 11. ~~**Inferencia con autocorrelación espacial** (sección 2.3).~~ **Resuelta:** bootstrap por barrios (sección 2.3 y [D28](decisiones.md#d28)); la regresión espacial queda como comprobación posible. El índice de concentración y la correlación con la renta se presentan sin contraste de significación, porque el acceso y la renta están autocorrelacionados espacialmente y el error típico habitual sería demasiado optimista. Opciones: bootstrap por bloques espaciales (por ejemplo, remuestreando barrios enteros), permutaciones que conserven la autocorrelación, o una regresión espacial (modelo de error espacial) del acceso sobre la renta.

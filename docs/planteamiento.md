@@ -1,26 +1,22 @@
-# Planteamiento del TFG
+# Planteamiento
 
-**Título provisional:** Equidad espacial en el acceso a servicios públicos en Madrid: medición, análisis y optimización
+**Título:** Equidad espacial en el acceso a servicios públicos: medición, análisis y optimización
 
-**Grado:** Matemática Computacional
-**Estado:** idea inicial (2026-11-19). Todavía no hay tutor asignado.
+**Estado:** proyecto personal, empezado el 2026-11-19. Primera ciudad: Madrid; primer recurso: centros de salud.
 
-## Contexto y estrategia
+## Contexto y objetivo
 
-- Desde noviembre de 2026 quedan unos **curso y medio** de grado. Previsiblemente, el tutor se asignará durante el curso 2027-28.
-- El trabajo se adelanta ahora con un objetivo: **llegar a la elección de tutor con una propuesta sólida y un prototipo que funcione**, de modo que se acepte total o parcialmente y se ahorre trabajo después.
-- Por eso, el proyecto tiene que ser:
-  - **Una propuesta, no un trabajo cerrado.** El futuro tutor debe poder reorientarlo; conviene presentarlo como «esto es lo que hay, ¿qué enfoque te interesa más?».
-  - **Modular.** Los bloques (medición, desigualdad, optimización, monitor) se pueden separar. Si el tutor solo quiere uno, se aprovecha ese y el resto queda como contexto.
-- Perfiles de tutor afines: investigación operativa u optimización (bloque 3), estadística espacial (bloque 2), métodos numéricos o grafos (cálculo de distancias, heurísticas).
-- **Pendiente:** consultar la normativa de TFG de la facultad sobre el trabajo previo a la asignación y sobre quién propone el tema.
-- Las asignaturas que quedan (programación entera, heurísticas, estadística…) se irán incorporando al proyecto a medida que se cursen. La optimización puede esperar a que se haya dado la materia.
+- La idea: medir con modelos matemáticos quién tiene buen acceso a los servicios públicos de su ciudad, si ese acceso se reparte de forma justa y dónde convendría abrir servicios nuevos.
+- El objetivo del proyecto es comprobar si la idea funciona de verdad con datos reales, y no solo sobre el papel. Por eso:
+  - **Un prototipo completo, de principio a fin:** descarga de datos, modelos, validación con datos reales y un mapa interactivo.
+  - **Modular.** Los bloques (medición, desigualdad, optimización, monitor) se pueden usar por separado.
+  - **Decisiones provisionales y documentadas.** Cada elección de método queda registrada con su motivo y sus alternativas, para poder cambiarla sin rehacer nada ([D9](decisiones.md#d9)).
 
 ## Idea
 
 Un monitor de recursos públicos por zona de una ciudad. Se empieza con Madrid, pero el diseño debe permitir añadir otras ciudades (la ciudad es un parámetro).
 
-El monitor (mapa/dashboard) es la parte visible. El núcleo del TFG son los modelos matemáticos que hay detrás: medir el acceso, analizar la desigualdad y optimizar la localización.
+El monitor (mapa/dashboard) es la parte visible. El núcleo del proyecto son los modelos matemáticos que hay detrás: medir el acceso, analizar la desigualdad y optimizar la localización.
 
 ## Recursos a analizar
 
@@ -49,7 +45,7 @@ Barrio (131 en Madrid) o sección censal, no distrito (ver [D1](decisiones.md#d1
 - Pregunta: si se abren *k* centros nuevos, ¿dónde conviene ponerlos?
 - Modelos: **p-mediana** y **máxima cobertura**.
 - Resolución con programación lineal entera y con heurísticas, comparando métodos exactos y aproximados.
-- Es el bloque que más aporta desde el punto de vista de la matemática computacional; es la mejor carta para un tutor de investigación operativa.
+- Es el bloque con más contenido de matemática computacional.
 
 ### 4. Monitor
 - Mapa interactivo con los índices por barrio.
@@ -61,11 +57,10 @@ Barrio (131 en Madrid) o sección censal, no distrito (ver [D1](decisiones.md#d1
 - Fuentes de datos → [datos.md](datos.md)
 - Formulación matemática y preguntas abiertas → [metodologia.md](metodologia.md)
 - Decisiones tomadas y su motivo → [decisiones.md](decisiones.md)
+- Resumen del proyecto con preguntas y respuestas → [guia-estudio.md](guia-estudio.md)
 
-## Próximos pasos
+## Estado y próximos pasos
 
-1. Prototipo con centros de salud: descargar los datos, calcular el 2SFCA por barrio y pintar un mapa.
-2. Preparar la propuesta para posibles tutores (planteamiento + prototipo) y consultar la normativa de TFG.
-3. Ampliar a otros recursos y añadir el análisis de desigualdad.
-4. Optimización.
-5. Monitor y redacción de la memoria.
+1. ~~Prototipo con centros de salud en Madrid.~~ Hecho: acceso con el 3SFCA y sus variantes, validación con la población asignada, desigualdad (Gini, LISA, renta y edad), localización de centros nuevos (exacta y con heurísticas) y mapa interactivo.
+2. Ampliar a otros recursos (equipamientos municipales) y a otra ciudad, para comprobar que el diseño es de verdad genérico.
+3. Transporte público y hospitales (pregunta abierta 8 de `metodologia.md`).

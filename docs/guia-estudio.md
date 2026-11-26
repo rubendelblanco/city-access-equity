@@ -1,6 +1,6 @@
-# Guía de estudio
+# Guía del proyecto
 
-Para entender y poder defender lo hecho hasta ahora. No sustituye a [metodologia.md](metodologia.md), que es la referencia formal: aquí va la idea de cada bloque, por qué se eligió así, qué alternativas había y las preguntas que es fácil que te haga un tutor.
+Para entender lo hecho hasta ahora. No sustituye a [metodologia.md](metodologia.md), que es la referencia formal: aquí va la idea de cada bloque, por qué se eligió así, qué alternativas había y las preguntas que es fácil que surjan al presentarlo.
 
 **Cómo usarla:** lee cada bloque y, antes de abrir las respuestas (los desplegables), intenta contestar tú. Si no te sale, vuelve a la sección de la metodología que se indica.
 
@@ -30,7 +30,7 @@ Todo descansa en una **matriz de distancias a pie** $d_{ij}$ entre los puntos de
 - **Capacidad = médicos** ([D17](decisiones.md#d17)): plazas de medicina de familia más pediatría de la plantilla del SERMAS. Es la capacidad *prevista*, que no depende de la demanda. Las consultas sí dependen de ella, y por eso no se usan como capacidad.
 - **La red de OSM cambia** entre descargas, y no por calles nuevas, sino por ediciones del mapa que osmnx convierte en cortes (una calle marcada con aceras aparte). Por eso se guarda en caché y los resultados finales usarán una sola versión.
 
-### Preguntas de defensa
+### Preguntas frecuentes
 
 <details><summary>¿Por qué no usar el distrito, que es lo que usa el Ayuntamiento para casi todo?</summary>
 
@@ -85,7 +85,7 @@ Los mayores van más al médico. Una variante del 3SFCA cuenta a cada persona se
 - **Cómo se estiman los pesos:** pediatría solo ve niños, así que su tasa es una división. Medicina de familia ve adultos y mayores mezclados: se separan con una regresión entre centros (mínimos cuadrados no negativos, sin término independiente).
 - **Resultado:** casi no cambia nada (mismo Gini, correlación 0,99 entre barrios). Es una **prueba de robustez**: la conclusión no depende de contar a todos igual.
 
-### Preguntas de defensa
+### Preguntas frecuentes
 
 <details><summary>¿No deberían contar más los mayores, que van más al médico?</summary>
 
@@ -111,7 +111,7 @@ Porque el umbral decide quién tiene algún centro a su alcance. Con 1000 m, el 
 
 <details><summary>El 3SFCA cuenta la distancia dos veces (en G y en W). ¿No es un error?</summary>
 
-Es la formulación original de Wan, Zou y Sternberg (2012), y se documenta como límite. La alternativa (el 2SFCA con modelo de Huff, Luo 2014) la cuenta una vez, y en la exploración validó casi igual. Si el tutor lo prefiere, se añade como tercera variante sin tocar lo demás.
+Es la formulación original de Wan, Zou y Sternberg (2012), y se documenta como límite. La alternativa (el 2SFCA con modelo de Huff, Luo 2014) la cuenta una vez, y en la exploración validó casi igual. Si se prefiere, se añade como tercera variante sin tocar lo demás.
 </details>
 
 <details><summary>¿Por qué no calibrar el umbral para que la validación salga lo mejor posible?</summary>
@@ -153,7 +153,7 @@ Se ordena a la población de la sección más pobre a la más rica y se mira có
 ### Edad
 El cociente entre el acceso medio de un grupo y el de toda la población ([D23](decisiones.md#d23)). **Los niños son el grupo peor servido:** −4,8 % de acceso, y un 12,1 % sin centro a 1500 m, frente al 7,5 % general. Viven en los barrios nuevos (Valdebebas, El Cañaveral, Ensanche de Vallecas), donde los equipamientos llegan después que las familias.
 
-### Preguntas de defensa
+### Preguntas frecuentes
 
 <details><summary>Si el Gini por barrio es la mitad, ¿cuál es el «verdadero»?</summary>
 
@@ -241,7 +241,7 @@ Lo único que necesitan es, para cada sección $i$, su población $P_i$, la dist
   - los primeros centros van a los mismos barrios nuevos, y los siguientes, a barrios densos ya cubiertos donde muchos compiten por pocos médicos (Guindalera, Delicias, Almagro…).
 - **Conclusión:** equidad y cobertura son objetivos distintos, y elegir entre ellos es una decisión política, no técnica.
 
-### Preguntas de defensa
+### Preguntas frecuentes
 
 <details><summary>¿Por qué basta con que las x sean enteras?</summary>
 
@@ -314,9 +314,9 @@ Tiene que ir acorde con cuánto cambia el objetivo entre soluciones vecinas. En 
 
 ---
 
-## Puntos débiles que conviene tener preparados
+## Puntos débiles conocidos
 
-Mejor sacarlos tú que esperar a que te los saquen:
+Los límites conocidos del trabajo, que conviene tener presentes:
 
 1. **El umbral de 1500 m** se justifica con argumentos indirectos ([D29](decisiones.md#d29)). No hay datos de cuánto anda de verdad la gente hasta su centro, y se usa una sola velocidad para todos.
 2. **Toda la población cuenta como demanda de la sanidad pública**, aunque parte usa seguros privados, sobre todo en los barrios ricos.
@@ -324,7 +324,7 @@ Mejor sacarlos tú que esperar a que te los saquen:
 4. **La inferencia con la renta es por bootstrap por barrios,** que supone barrios independientes; la renta sigue algo autocorrelacionada entre barrios vecinos. La regresión espacial queda como comprobación ([D28](decisiones.md#d28)).
 5. **Los candidatos no son solares reales**, y no se sabe si hay suelo disponible.
 6. **La tabla zona–centro está hecha a mano** a partir de evidencias indirectas; el 1,1 % de la población está en zonas sin resolver.
-7. **Las referencias bibliográficas están por verificar** antes de citarlas en la memoria.
+7. **Las referencias bibliográficas están por verificar** antes de citarlas.
 
 ---
 
