@@ -434,6 +434,6 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 ## D30 · Repositorio público en GitHub, con el README en inglés
 - **Fecha:** 2026-11-26
 - **Estado:** aceptada
-- **Decisión:** el proyecto se publica como repositorio público, `city-access-equity`. El `README.md` va en inglés, con capturas del mapa, y presenta el proyecto a cualquier lector. La documentación técnica de `docs/` sigue en español, y el desarrollo, en inglés ([D13](#d13)).
+- **Decisión:** el proyecto se publica como repositorio público, `city-access-equity`. El `README.md` va en inglés, con capturas del mapa, y presenta el proyecto a cualquier lector. La documentación técnica de `docs/` sigue en español, y el desarrollo, en inglés ([D13](#d13)). El código se publica con licencia MIT; los datos conservan la licencia de cada fuente.
 - **Motivo:** el README es lo que lee quien llega al repositorio, y en inglés lo entiende cualquiera. Traducir toda la documentación no compensa por ahora.
 - **Alternativas descartadas por ahora:** traducir `docs/` al inglés; mantener el repositorio privado.

@@ -122,3 +122,7 @@ All data is open and is downloaded by the pipeline; none is stored in this repos
 ## Status
 
 A working prototype for one city and one resource. Next steps: other municipal facilities, a second city to prove the design is truly generic, and public transport travel times.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The data keeps the licence of each source listed above.
