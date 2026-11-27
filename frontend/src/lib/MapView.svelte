@@ -3,10 +3,17 @@
     Map as MapLibreMap,
     NavigationControl,
     Popup,
+    setWorkerUrl,
     type ExpressionSpecification,
     type GeoJSONSource,
   } from 'maplibre-gl'
   import 'maplibre-gl/dist/maplibre-gl.css'
+  // MapLibre looks for its worker next to its own module. In a production
+  // build that module is merged into the app bundle and the worker file is not
+  // emitted, so the map stays blank. Importing it with ?url makes Vite emit it.
+  import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+
+  setWorkerUrl(workerUrl)
   import type { FeatureCollection, Point } from 'geojson'
   import type {
     CentreProperties,
