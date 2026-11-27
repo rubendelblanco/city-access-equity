@@ -28,3 +28,6 @@ frontend/dist/
 
 # Generated data served by the frontend
 frontend/public/data/
+
+# Archive of the map data for the `data` release
+web-data-*.tar.gz

@@ -1,6 +1,7 @@
 # city-access-equity
 
 [![CI](https://github.com/rubendelblanco/city-access-equity/actions/workflows/ci.yml/badge.svg)](https://github.com/rubendelblanco/city-access-equity/actions/workflows/ci.yml)
+[![Docker image](https://github.com/rubendelblanco/city-access-equity/actions/workflows/docker.yml/badge.svg)](https://github.com/rubendelblanco/city-access-equity/pkgs/container/city-access-equity)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Who can walk to a public health centre in Madrid, is that access fairly shared, and where should new centres go?**
@@ -59,7 +60,7 @@ Every number, assumption and open question is documented, with its justification
 | Storage | GeoParquet, DuckDB |
 | API | FastAPI (scenarios and on-demand optimisation) |
 | Front end | Svelte 5, TypeScript, Vite, MapLibre GL JS, Observable Plot |
-| Deployment | Docker (multi-stage build), nginx |
+| Deployment | Docker (multi-stage build), nginx, GitHub Actions, GitHub Container Registry |
 
 The models package (`backend/src/city_resources/models/`) imports nothing from the rest of the code base: it takes matrices and returns results, so it can be tested on hand-worked examples and reused for another city or resource.
 
@@ -84,22 +85,27 @@ npm run dev
 
 Tests and checks: `uv run pytest` and `uv run ruff check` in `backend/`, `npm run check` in `frontend/`.
 
-## Deploying with Docker
+## Try it with Docker
 
-The map is a static site, so the image is just nginx serving the built front end and the data (about 100 MB). By default it uses the data the pipeline has already generated in `frontend/public/data/`:
+The quickest way to see the map, with nothing to clone or build:
 
 ```bash
-docker build -t city-access-equity .
-docker run --rm -p 8080:8080 city-access-equity   # http://localhost:8080
+docker run --rm -p 8080:8080 ghcr.io/rubendelblanco/city-access-equity
 ```
 
-To build from scratch without Python installed, let Docker run the pipeline (about 20 minutes, downloads ~1 GB of open data):
+Then open http://localhost:8080. The image is built by [GitHub Actions](.github/workflows/docker.yml), smoke tested and published to the GitHub Container Registry, tagged `latest` and with the short commit SHA. Its data comes from the pipeline's output attached to the [`data` release](https://github.com/rubendelblanco/city-access-equity/releases/tag/data), because one of the sources does not serve files outside Spain, where GitHub's runners are.
+
+The map is a static site, so the image is just nginx serving the built front end and the data (about 100 MB). It listens on `$PORT` (default 8080), so it runs as is on Cloud Run, Fly.io, Render or any container host, and `/healthz` answers `ok` for health checks.
+
+To build it yourself:
 
 ```bash
+# With the data the pipeline has already generated in frontend/public/data/
+docker build -t city-access-equity .
+
+# From scratch, letting Docker run the pipeline (about 15 minutes, downloads ~1 GB of open data)
 docker build -t city-access-equity --build-arg DATA=pipeline .
 ```
-
-The container listens on `$PORT` (default 8080), so it runs as is on Cloud Run, Fly.io, Render or any container host. `/healthz` answers `ok` for health checks.
 
 ## Project structure
 

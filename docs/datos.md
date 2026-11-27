@@ -115,6 +115,7 @@ Estados posibles: `candidata` (pensamos usarla, sin verificar) → `verificada` 
 - **Script:** `sources/madrid.py` (`_load_staffing`)
 - **Problemas conocidos:**
   - La URL lleva la fecha de publicación (`/docs/2026-06/`) y cambia con cada actualización. La página enlaza además un parámetro `VersionId`, que no hace falta.
+  - **No se sirve fuera de España.** Desde las máquinas de GitHub Actions (Estados Unidos) responde 404 con una página de error, y desde España, 200 (comprobado el 2026-11-27). Por eso la imagen Docker publicada se construye con los datos de la release `data` y no ejecutando el pipeline ([D31](decisiones.md#d31)). Es la única de las fuentes de Madrid con este problema.
   - Son **plazas dotadas, no ocupadas** (supuesto en [D17](decisiones.md#d17)).
   - Los nombres van en mayúsculas y sin tildes, y no tienen coordenadas. Se cruzan con los centros municipales por nombre normalizado: 124 de 129 coinciden y los otros 5 se resuelven con una tabla de equivalencias en el adaptador (por ejemplo, «Arroyo Medialegua» → «ARROYO DE LA MEDIA LEGUA», «Nuestra Señora de Fátima» → «NTRA. SRA. DE FATIMA»).
   - Algunos centros no tienen plazas de pediatría (celda vacía, que se toma como 0).
