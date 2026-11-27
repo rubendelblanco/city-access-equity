@@ -1,5 +1,8 @@
 # city-access-equity
 
+[![CI](https://github.com/rubendelblanco/city-access-equity/actions/workflows/ci.yml/badge.svg)](https://github.com/rubendelblanco/city-access-equity/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Who can walk to a public health centre in Madrid, is that access fairly shared, and where should new centres go?**
 
 This project measures spatial equity of access to public services at the level of the census section (about 1,400 residents each), using real open data and the street network. It started as a question: does an idea that sounds good on paper actually hold up with real data? This repository is the answer, an end-to-end prototype that downloads the data, runs the models, validates them against official figures and shows the results on an interactive map.
