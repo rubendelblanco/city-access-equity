@@ -1,0 +1,14 @@
+# Keep the build context small: only sources and the generated web data
+.git
+**/__pycache__
+**/.venv
+**/node_modules
+**/.pytest_cache
+**/.ruff_cache
+backend/cache
+backend/tests
+data
+docs
+notebooks
+frontend/dist
+.claude

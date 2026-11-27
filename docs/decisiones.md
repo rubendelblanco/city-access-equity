@@ -437,3 +437,12 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Decisión:** el proyecto se publica como repositorio público, `city-access-equity`. El `README.md` va en inglés, con capturas del mapa, y presenta el proyecto a cualquier lector. La documentación técnica de `docs/` sigue en español, y el desarrollo, en inglés ([D13](#d13)). El código se publica con licencia MIT; los datos conservan la licencia de cada fuente.
 - **Motivo:** el README es lo que lee quien llega al repositorio, y en inglés lo entiende cualquiera. Traducir toda la documentación no compensa por ahora.
 - **Alternativas descartadas por ahora:** traducir `docs/` al inglés; mantener el repositorio privado.
+
+<a id="d31"></a>
+
+## D31 · Despliegue: imagen Docker estática con nginx
+- **Fecha:** 2026-11-27
+- **Estado:** aceptada (provisional)
+- **Decisión:** el mapa se despliega como una imagen Docker con nginx que sirve el frontend compilado y los datos del pipeline (`Dockerfile` y `deploy/nginx.conf.template` en la raíz). No incluye la API: hoy solo tiene `/health`, y los escenarios de centros nuevos se precalculan en el pipeline ([D10](#d10)). Los datos se toman, por defecto, de los que ya ha generado el pipeline en `frontend/public/data/<ciudad>/`; con `--build-arg DATA=pipeline` se ejecuta el pipeline completo dentro de la propia construcción. El contenedor escucha en el puerto de la variable `PORT` (8080 por defecto), como piden la mayoría de plataformas.
+- **Motivo:** la aplicación que ve el usuario es estática (unos 9 MB de datos), así que una imagen de nginx de unos 100 MB basta y se puede desplegar en cualquier sitio. Construir a partir de los datos ya generados es rápido y despliega exactamente los resultados revisados. El pipeline dentro de Docker tarda unos 20 minutos, descarga cerca de 1 GB de fuentes externas y puede dar cifras algo distintas si OpenStreetMap ha cambiado (ver `datos.md`, «Red viaria peatonal»), por eso queda como opción.
+- **Alternativas descartadas por ahora:** alojamiento estático sin Docker (GitHub Pages, Netlify…), igual de válido pero más atado a una plataforma; incluir la API en la imagen, que tendrá sentido cuando calcule escenarios a demanda; ejecutar siempre el pipeline al construir.
