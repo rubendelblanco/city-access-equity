@@ -300,7 +300,12 @@ export function parseIndicator(key: string): { method: Method; decay: Decay; thr
 
 /** Accessibility under every precomputed new-centre scenario (loaded on demand). */
 export function loadScenarios(city: string): Promise<Scenarios> {
-  return getJson<Scenarios>(`/data/${city}/scenarios_health_centres.json`)
+  return getJson<Scenarios>(`${dataDir(city)}/scenarios_health_centres.json`)
+}
+
+/** Data folder for a city, under the base path the site is served from (/ or /<repo>/). */
+function dataDir(city: string): string {
+  return `${import.meta.env.BASE_URL}data/${city}`
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -310,7 +315,7 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 export async function loadCityData(city: string): Promise<CityData> {
-  const base = `/data/${city}`
+  const base = dataDir(city)
   const [zones, sections, centres, summary] = await Promise.all([
     getJson<Zones>(`${base}/zones_health_centres.geojson`),
     getJson<Sections>(`${base}/sections_health_centres.geojson`),

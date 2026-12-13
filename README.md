@@ -6,6 +6,8 @@
 
 **Who can walk to a public health centre in Madrid, is that access fairly shared, and where should new centres go?**
 
+**[Open the interactive map →](https://rubendelblanco.github.io/city-access-equity/)** (in Spanish)
+
 This project measures spatial equity of access to public services at the level of the census section (about 1,400 residents each), using real open data and the street network. It started as a question: does an idea that sounds good on paper actually hold up with real data? This repository is the answer, an end-to-end prototype that downloads the data, runs the models, validates them against official figures and shows the results on an interactive map.
 
 The first case is primary care in Madrid (129 health centres, 2,366 family doctors and paediatricians, 3.5 million residents in 2,462 census sections). The city and the resource are parameters, not hard-coded.
@@ -93,7 +95,7 @@ The quickest way to see the map, with nothing to clone or build:
 docker run --rm -p 8080:8080 ghcr.io/rubendelblanco/city-access-equity
 ```
 
-Then open http://localhost:8080. The image is built by [GitHub Actions](.github/workflows/docker.yml), smoke tested and published to the GitHub Container Registry, tagged `latest` and with the short commit SHA. Its data comes from the pipeline's output attached to the [`data` release](https://github.com/rubendelblanco/city-access-equity/releases/tag/data), because one of the sources rejects automated downloads from cloud servers such as GitHub's runners.
+Then open http://localhost:8080. The same site is also published on [GitHub Pages](https://rubendelblanco.github.io/city-access-equity/) by [another workflow](.github/workflows/pages.yml). The image is built by [GitHub Actions](.github/workflows/docker.yml), smoke tested and published to the GitHub Container Registry, tagged `latest` and with the short commit SHA. Its data comes from the pipeline's output attached to the [`data` release](https://github.com/rubendelblanco/city-access-equity/releases/tag/data), because one of the sources rejects automated downloads from cloud servers such as GitHub's runners.
 
 The map is a static site, so the image is just nginx serving the built front end and the data (about 100 MB). It listens on `$PORT` (default 8080), so it runs as is on Cloud Run, Fly.io, Render or any container host, and `/healthz` answers `ok` for health checks.
 
