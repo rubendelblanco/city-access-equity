@@ -12,7 +12,8 @@ Proyecto personal: equidad espacial en el acceso a recursos públicos (centros d
 - Cada implementación de un modelo tiene que corresponder exactamente a su formulación en `docs/metodologia.md`. Si hay que cambiar la fórmula, se cambia primero el documento.
 - **Idioma ([D13](docs/decisiones.md#d13)), sin excepciones:**
   - **Todo lo relativo al desarrollo, SIEMPRE en inglés:** código, identificadores (variables, funciones, clases, módulos, paquetes, archivos de código), comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama.
-  - **En español:** la documentación (`docs/`, `CLAUDE.md`) y los textos que ve el usuario en la interfaz.
+  - **En español:** la documentación (`docs/`, `CLAUDE.md`).
+  - **En español e inglés:** los textos que ve el usuario en la interfaz ([D33](docs/decisiones.md#d33)). Viven en `frontend/src/i18n/` (y el recorrido guiado, en `frontend/src/stories/`); todo texto nuevo se añade en los dos idiomas.
   - **En inglés también:** el `README.md`, que es la presentación pública del repositorio ([D30](docs/decisiones.md#d30)).
 
 ## Dónde está cada cosa (léelo cuando la tarea lo requiera)

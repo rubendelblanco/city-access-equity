@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { AgeGroups } from './data'
+  import { i18n, numberFormat } from './i18n.svelte'
 
   interface Props {
     ages: AgeGroups
@@ -8,25 +9,23 @@
 
   let { ages, indicator }: Props = $props()
 
-  // User-facing text stays in Spanish (D13)
-  const format = new Intl.NumberFormat('es-ES')
-  const formatPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
-  const formatSignedPercent = new Intl.NumberFormat('es-ES', {
-    style: 'percent',
-    maximumFractionDigits: 1,
-    signDisplay: 'exceptZero',
-  })
+  let t = $derived(i18n.t.ages)
+  let format = $derived(numberFormat())
+  let formatPercent = $derived(numberFormat({ style: 'percent', maximumFractionDigits: 1 }))
+  let formatSignedPercent = $derived(
+    numberFormat({ style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }),
+  )
 
   function ageLabel(first: number, last: number | null): string {
-    if (last === null) return `${first} años o más`
-    if (first === 0) return `Menores de ${last + 1}`
-    return `De ${first} a ${last} años`
+    if (last === null) return t.over(first)
+    if (first === 0) return t.under(last + 1)
+    return t.range(first, last)
   }
 </script>
 
 <table>
   <thead>
-    <tr><th></th><th>Acceso</th><th>Sin centro</th><th>Distancia</th></tr>
+    <tr><th></th><th>{t.access}</th><th>{t.noCentre}</th><th>{t.distance}</th></tr>
   </thead>
   <tbody>
     {#each Object.values(ages.groups) as group (group.first_age)}
@@ -39,7 +38,7 @@
       </tr>
     {/each}
     <tr class="total">
-      <th>Toda la población</th>
+      <th>{t.total}</th>
       <td>—</td>
       <td>{formatPercent.format(ages.total.indicators[indicator].zero_access_share)}</td>
       <td>{format.format(Math.round(ages.total.distances.nearest_centre_m))} m</td>

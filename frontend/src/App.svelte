@@ -17,6 +17,7 @@
   } from './lib/data'
   import IncomeChart from './lib/IncomeChart.svelte'
   import ExtraDistanceLegend from './lib/ExtraDistanceLegend.svelte'
+  import { i18n, LANGS, numberFormat } from './lib/i18n.svelte'
   import Legend from './lib/Legend.svelte'
   import LisaLegend from './lib/LisaLegend.svelte'
   import MapView from './lib/MapView.svelte'
@@ -25,40 +26,16 @@
   import StoryCard from './lib/StoryCard.svelte'
   import { STORIES } from './stories'
 
-  // User-facing text stays in Spanish (D13)
+  // User-facing text comes from the dictionaries in src/i18n/ (D13, D33)
   const CITY = 'madrid'
   const THRESHOLDS = [1000, 1500, 2000]
-  const DECAY_LABELS: Record<Decay, string> = {
-    gaussian: 'Gaussiano (pesa la cercanía)',
-    binary: 'Binario (dentro o fuera)',
-  }
-  const METHOD_LABELS: Record<Method, string> = {
-    '3sfca': 'Con competencia entre centros (3SFCA)',
-    '3sfca_age': 'Con competencia y demanda por edad (los mayores cuentan más)',
-    '2sfca': 'Clásico, sin competencia (2SFCA)',
-    official: 'Según la zona básica asignada (oficial)',
-  }
-  const UNIT_LABELS: Record<Unit, string> = {
-    zones: 'Barrio',
-    sections: 'Sección censal',
-  }
-  const UNIT_PLURAL: Record<Unit, string> = { zones: 'barrios', sections: 'secciones' }
-  const LAYER_LABELS: Record<Layer, string> = {
-    access: 'Accesibilidad',
-    lisa: 'Agrupaciones espaciales (LISA)',
-    extra: 'Distancia de más al centro asignado',
-    new: 'Centros nuevos propuestos',
-  }
-  const LOCATION_LABELS: Record<LocationModel, string> = {
-    coverage: 'Que más gente tenga un centro cerca',
-    distance: 'Que se camine menos en total',
-    equity: 'Que el acceso quede lo más igualado posible',
-  }
+  let t = $derived(i18n.t)
   // Remembers that this browser has already seen the story (a convenience only).
   const STORY_SEEN_KEY = `story-seen-${CITY}`
   const steps = STORIES[CITY]
 
   let data: CityData | undefined = $state()
+  // Raw error; the message comes from the dictionary
   let loadError = $state('')
   let method: Method = $state('3sfca')
   let decay: Decay = $state('gaussian')
@@ -85,7 +62,7 @@
         if (steps && !storySeen()) openStory()
       })
       .catch((e: unknown) => {
-        loadError = `No se han podido cargar los datos (${String(e)}). ¿Has ejecutado el pipeline?`
+        loadError = String(e)
       })
   })
 
@@ -138,7 +115,7 @@
     if (scenarios || scenariosError) return
     loadScenarios(CITY)
       .then((s) => (scenarios = s))
-      .catch((e: unknown) => (scenariosError = `No se han podido cargar los escenarios (${String(e)}).`))
+      .catch((e: unknown) => (scenariosError = String(e)))
   })
 
   let solution = $derived(optimization?.models[locationModel][newCentres - 1])
@@ -202,34 +179,45 @@
     base ? quantileClasses(base.features.map((f) => Number(f.properties[indicator as `access_${string}`]))) : undefined,
   )
 
-  const format = new Intl.NumberFormat('es-ES')
-  const formatWeight = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 })
-  const formatGini = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
-  const formatPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 1 })
-  const formatSigned = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3, signDisplay: 'exceptZero' })
+  let format = $derived(numberFormat())
+  let formatWeight = $derived(numberFormat({ maximumFractionDigits: 2 }))
+  let formatGini = $derived(numberFormat({ minimumFractionDigits: 3, maximumFractionDigits: 3 }))
+  let formatPercent = $derived(numberFormat({ style: 'percent', maximumFractionDigits: 1 }))
+  let formatSigned = $derived(numberFormat({ maximumFractionDigits: 3, signDisplay: 'exceptZero' }))
+  let fixed2 = $derived(numberFormat({ minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+  let fixed3 = $derived(numberFormat({ minimumFractionDigits: 3, maximumFractionDigits: 3 }))
+  /** Fixed decimals in the current language; '—' when missing. */
+  const fixed = (n: number | undefined, digits: 2 | 3) => (n == null ? '—' : (digits === 2 ? fixed2 : fixed3).format(n))
 </script>
 
 <main>
   <aside>
-    <h1>Acceso a centros de salud · Madrid</h1>
+    <header class="title">
+      <h1>{t.title}</h1>
+      <div class="lang" role="group" aria-label={t.language}>
+        {#each LANGS as lang (lang)}
+          <button aria-pressed={i18n.lang === lang} onclick={() => i18n.set(lang)}>{lang.toUpperCase()}</button>
+        {/each}
+      </div>
+    </header>
 
     {#if loadError}
-      <p class="error">{loadError}</p>
+      <p class="error">{t.loadError(loadError)}</p>
     {:else if !data}
-      <p>Cargando…</p>
+      <p>{t.loading}</p>
     {:else}
       {@const s = data.summary}
-      <p class="intro">Médicos de los centros de salud públicos a un paseo, por cada 10 000 habitantes.</p>
+      <p class="intro">{t.intro}</p>
 
       {#if steps}
         <button class="story-button" onclick={openStory} disabled={storyOpen}>
-          ▶ Entender el mapa <small>({steps.length} pasos)</small>
+          ▶ {t.storyButton} <small>{t.storySteps(steps.length)}</small>
         </button>
       {/if}
 
       <fieldset>
-        <legend>Qué mostrar</legend>
-        {#each Object.entries(LAYER_LABELS) as [key, label] (key)}
+        <legend>{t.layerLegend}</legend>
+        {#each Object.entries(t.layers) as [key, label] (key)}
           {#if key !== 'new' || s.optimization}
             <label><input type="radio" bind:group={layer} value={key} /> {label}</label>
           {/if}
@@ -237,8 +225,8 @@
       </fieldset>
 
       <fieldset>
-        <legend>Unidad en el mapa</legend>
-        {#each Object.entries(UNIT_LABELS) as [key, label] (key)}
+        <legend>{t.unitLegend}</legend>
+        {#each Object.entries(t.units) as [key, label] (key)}
           <label><input type="radio" bind:group={unit} value={key} /> {label}</label>
         {/each}
       </fieldset>
@@ -246,76 +234,73 @@
       {#if scenarioMode && optimization && solution}
         {@const before = optimization.baseline}
         <fieldset>
-          <legend>Dónde abrir centros nuevos</legend>
-          {#each Object.entries(LOCATION_LABELS) as [key, label] (key)}
+          <legend>{t.locationLegend}</legend>
+          {#each Object.entries(t.locations) as [key, label] (key)}
             <label><input type="radio" bind:group={locationModel} value={key} /> {label}</label>
           {/each}
           <label class="range">
-            Centros nuevos: <strong>{newCentres}</strong>
+            {t.newCentres} <strong>{newCentres}</strong>
             <input type="range" min="1" max={optimization.max_k} bind:value={newCentres} />
           </label>
-          <p class="hint">
-            Cada uno con {format.format(optimization.new_centre_capacity)} médicos, la plantilla típica. Los centros actuales
-            no se tocan.
-          </p>
+          <p class="hint">{t.newCentresHint(format.format(optimization.new_centre_capacity))}</p>
           {#if locationModel === 'equity'}
-            <p class="hint">
-              Busca el menor Gini con heurísticas (búsqueda local y recocido simulado), así que no se garantiza que sea la mejor
-              solución posible.
-            </p>
+            <p class="hint">{t.equityHint}</p>
           {/if}
         </fieldset>
         <dl class="key">
-          <dt>Sin ningún centro a {format.format(optimization.threshold_m)} m</dt>
+          <dt>{t.noCentreWithin(format.format(optimization.threshold_m))}</dt>
           <dd>
             {format.format(before.zero_access_population)} → <strong>{format.format(solution.zero_access_population)}</strong>
-            personas
+            {t.people}
           </dd>
-          <dt>Distancia media al centro más cercano</dt>
+          <dt>{t.meanNearest}</dt>
           <dd>{format.format(Math.round(before.mean_nearest_m))} → <strong>{format.format(Math.round(solution.mean_nearest_m))}</strong> m</dd>
-          <dt>Desigualdad (Gini por sección)</dt>
+          <dt>{t.giniBySection}</dt>
           <dd>{formatGini.format(before.gini)} → <strong>{formatGini.format(solution.gini)}</strong></dd>
-          <dt>Dónde</dt>
+          <dt>{t.where}</dt>
           <dd>{siteList(solution.sites.map((site) => site.zone))}</dd>
         </dl>
-        {#if scenariosError}<p class="error">{scenariosError}</p>{/if}
+        {#if scenariosError}<p class="error">{t.scenariosError(scenariosError)}</p>{/if}
       {/if}
 
       <fieldset disabled={scenarioMode}>
-        <legend>Modelo</legend>
-        {#each Object.entries(METHOD_LABELS) as [key, label] (key)}
+        <legend>{t.methodLegend}</legend>
+        {#each Object.entries(t.methods) as [key, label] (key)}
           <label><input type="radio" bind:group={method} value={key} /> {label}</label>
         {/each}
         {#if method === '3sfca_age' && data?.summary.age_weighted_demand}
           {@const groups = data.summary.age_weighted_demand.groups}
           <p class="hint">
-            Cada persona cuenta según lo que va al médico su grupo de edad: un mayor de {groups.older.first_age} años,
-            {formatWeight.format(groups.older.weight)} veces la media; un adulto, {formatWeight.format(groups.adults.weight)};
-            un niño, {formatWeight.format(groups.children.weight)}. Los valores son médicos por 10 000 habitantes equivalentes.
+            {t.ageWeightHint(
+              groups.older.first_age,
+              formatWeight.format(groups.older.weight),
+              formatWeight.format(groups.adults.weight),
+              formatWeight.format(groups.children.weight),
+            )}
           </p>
         {/if}
       </fieldset>
 
       <fieldset disabled={method === 'official' || scenarioMode}>
-        <legend>Distancia máxima a pie</legend>
+        <legend>{t.thresholdLegend}</legend>
         {#each THRESHOLDS as t (t)}
           <label><input type="radio" bind:group={threshold} value={t} /> {format.format(t)} m</label>
         {/each}
       </fieldset>
 
       <fieldset disabled={method === 'official' || scenarioMode}>
-        <legend>Peso de la distancia</legend>
-        {#each Object.entries(DECAY_LABELS) as [key, label] (key)}
+        <legend>{t.decayLegend}</legend>
+        {#each Object.entries(t.decays) as [key, label] (key)}
           <label><input type="radio" bind:group={decay} value={key} /> {label}</label>
         {/each}
       </fieldset>
 
       <label class="check">
-        <input type="checkbox" bind:checked={fadeByDensity} /> Atenuar las zonas poco pobladas
+        <input type="checkbox" bind:checked={fadeByDensity} /> {t.fade}
       </label>
 
       {#if layer === 'lisa'}
-        <LisaLegend counts={s.lisa_clusters[unit][indicator]} unitLabel={UNIT_PLURAL[unit]} />
+        <LisaLegend counts={s.lisa_clusters[unit][indicator]} unitLabel={t.unitsPlural[unit]} />
       {:else if layer === 'extra'}
         <ExtraDistanceLegend />
       {:else if classes}
@@ -323,99 +308,99 @@
       {/if}
 
       <dl class="key" hidden={scenarioMode}>
-        <dt>Desigualdad (Gini, de 0 a 1)</dt>
-        <dd>{s.gini.sections[indicator]?.toFixed(2)} por sección · {s.gini.zones[indicator]?.toFixed(2)} por barrio</dd>
-        <dt>Sin ningún centro a su alcance</dt>
+        <dt>{t.giniTitle}</dt>
+        <dd>{t.bySectionAndZone(fixed(s.gini.sections[indicator], 2), fixed(s.gini.zones[indicator], 2))}</dd>
+        <dt>{t.zeroAccessTitle}</dt>
         <dd>
-          {format.format(s.zero_access_population[indicator])} personas
-          ({formatPercent.format(s.zero_access_population[indicator] / s.population)})
+          {t.peopleWithShare(
+            format.format(s.zero_access_population[indicator]),
+            formatPercent.format(s.zero_access_population[indicator] / s.population),
+          )}
         </dd>
       </dl>
 
       <details>
-        <summary>Más detalles</summary>
-        <p>
-          El índice cuenta los médicos (medicina de familia y pediatría) de los centros a distancia de paseo y los
-          reparte entre la población que compite por ellos. Con el modelo con competencia, cada persona se reparte
-          entre los centros que tiene cerca en lugar de contar entera en todos. Se calcula por sección censal; el valor
-          de cada barrio es la media de sus secciones ponderada por población. El modelo «oficial» no usa la distancia:
-          reparte los médicos de cada centro entre la población de las zonas básicas de salud que tiene asignadas.
-        </p>
+        <summary>{t.moreDetails}</summary>
+        <p>{t.detailsIntro}</p>
         <dl>
-          <dt>Autocorrelación espacial (I de Moran)</dt>
+          <dt>{t.moranTitle}</dt>
           <dd>
-            {s.moran.sections[indicator]?.i.toFixed(3)} por sección · {s.moran.zones[indicator]?.i.toFixed(3)} por barrio
-            <small>(p ≤ {Math.max(s.moran.sections[indicator]?.p_value, s.moran.zones[indicator]?.p_value).toFixed(3)})</small>
+            {t.bySectionAndZone(fixed(s.moran.sections[indicator]?.i, 3), fixed(s.moran.zones[indicator]?.i, 3))}
+            <small>(p ≤ {fixed(Math.max(s.moran.sections[indicator]?.p_value, s.moran.zones[indicator]?.p_value), 3)})</small>
             <br />
             <small>
-              Robustez, sobre log(1 + A): {s.moran.sections[indicator]?.log.i.toFixed(3)} por sección ·
-              {s.moran.zones[indicator]?.log.i.toFixed(3)} por barrio. La zona más influyente aporta el
-              {formatPercent.format(s.moran.sections[indicator]?.max_influence)} (sección) y el
-              {formatPercent.format(s.moran.zones[indicator]?.max_influence)} (barrio) de la varianza.
+              {t.moranRobustness(
+                fixed(s.moran.sections[indicator]?.log.i, 3),
+                fixed(s.moran.zones[indicator]?.log.i, 3),
+                formatPercent.format(s.moran.sections[indicator]?.max_influence),
+                formatPercent.format(s.moran.zones[indicator]?.max_influence),
+              )}
             </small>
           </dd>
-          <dt>Validación con la población asignada</dt>
+          <dt>{t.validationTitle}</dt>
           <dd>
-            Correlación de rangos entre la demanda de cada modelo y la población asignada a cada centro, con esta
-            distancia y este peso:
-            {s.validation.indicators[indicatorKey('3sfca', decay, threshold)]?.demand.spearman.toFixed(2)} con competencia (3SFCA) ·
+            {t.validationIntro}
+            {fixed(s.validation.indicators[indicatorKey('3sfca', decay, threshold)]?.demand.spearman, 2)}
+            {t.validationModels['3sfca']} ·
             {#if s.validation.indicators[indicatorKey('3sfca_age', decay, threshold)]}
-              {s.validation.indicators[indicatorKey('3sfca_age', decay, threshold)].demand.spearman.toFixed(2)} con demanda por edad ·
+              {fixed(s.validation.indicators[indicatorKey('3sfca_age', decay, threshold)].demand.spearman, 2)}
+              {t.validationModels['3sfca_age']} ·
             {/if}
-            {s.validation.indicators[indicatorKey('2sfca', decay, threshold)]?.demand.spearman.toFixed(2)} clásico (2SFCA) ·
-            {s.validation.nearest.spearman.toFixed(2)} asignando cada sección a su centro más cercano
-            <small>({s.validation.centres} centros con dato del SERMAS)</small>
+            {fixed(s.validation.indicators[indicatorKey('2sfca', decay, threshold)]?.demand.spearman, 2)}
+            {t.validationModels['2sfca']} ·
+            {fixed(s.validation.nearest.spearman, 2)} {t.validationModels.nearest}
+            <small>{t.validationCentres(s.validation.centres)}</small>
           </dd>
           {#if s.income}
             {@const income = s.income.measures[s.income.main]}
             {@const robust = Object.entries(s.income.measures).find(([key]) => key !== s.income?.main)?.[1]}
             {@const byIncome = income.indicators[indicator]}
-            <dt>Acceso según la renta de la sección</dt>
+            <dt>{t.incomeTitle}</dt>
             <dd>
-              Médicos por 10 000 hab. en cada quinto de la población, de menor a mayor renta
-              <small>(mediana por unidad de consumo, INE {s.income.year})</small>:
-              <IncomeChart means={byIncome.quantile_means} incomes={income.quantile_income} yLabel="Médicos / 10 000 hab." />
-              Índice de concentración: {formatSigned.format(byIncome.concentration)}
+              {t.incomeIntro}
+              <small>{t.incomeSource(s.income.year)}</small>:
+              <IncomeChart means={byIncome.quantile_means} incomes={income.quantile_income} yLabel={t.chart.yLabel} />
+              {t.concentration(formatSigned.format(byIncome.concentration))}
               {#if byIncome.concentration_ci && s.income.bootstrap}
                 <small>
-                  (intervalo al {formatPercent.format(s.income.bootstrap.level)}: de
-                  {formatSigned.format(byIncome.concentration_ci[0])} a {formatSigned.format(byIncome.concentration_ci[1])};
-                  {byIncome.concentration_ci[0] > 0 || byIncome.concentration_ci[1] < 0
-                    ? 'la relación no es casualidad'
-                    : 'no se puede descartar que sea casualidad'})
+                  {t.concentrationInterval(
+                    formatPercent.format(s.income.bootstrap.level),
+                    formatSigned.format(byIncome.concentration_ci[0]),
+                    formatSigned.format(byIncome.concentration_ci[1]),
+                    byIncome.concentration_ci[0] > 0 || byIncome.concentration_ci[1] < 0,
+                  )}
                 </small>
               {/if}
               <small>
-                (negativo: el acceso se concentra en la población con menos renta{robust
-                  ? `; con la renta neta media por persona, ${formatSigned.format(robust.indicators[indicator].concentration)}`
-                  : ''}). Distancia media al centro más cercano, del quinto con menos renta al de más:
-                {income.distances.nearest_centre_m.quantile_means.map((d) => format.format(Math.round(d))).join(' · ')} m.
+                {t.concentrationNote(robust ? formatSigned.format(robust.indicators[indicator].concentration) : undefined)}
+                {t.incomeDistances(
+                  income.distances.nearest_centre_m.quantile_means.map((d) => format.format(Math.round(d))).join(' · '),
+                )}
                 {#if s.income.bootstrap}
-                  Intervalo por bootstrap, remuestreando {s.income.bootstrap.blocks} {UNIT_PLURAL.zones} enteros.
+                  {t.bootstrapNote(format.format(s.income.bootstrap.blocks))}
                 {/if}
               </small>
             </dd>
           {/if}
           {#if s.age_groups}
-            <dt>Acceso por edad</dt>
+            <dt>{t.ageTitle}</dt>
             <dd>
               <AgeTable ages={s.age_groups} {indicator} />
-              <small>
-                Acceso: médicos por habitante del grupo frente a la media de toda la población. Sin centro: parte del
-                grupo sin ningún centro a su alcance. Distancia: media a pie al centro más cercano.
-              </small>
+              <small>{t.ageNote}</small>
             </dd>
           {/if}
-          <dt>Datos</dt>
+          <dt>{t.dataTitle}</dt>
           <dd>
-            {format.format(s.sections)} secciones en {s.zones} barrios · {s.facilities} centros con
-            {format.format(s.total_capacity)} médicos · padrón a {s.population_date}
+            {t.dataLine(
+              format.format(s.sections),
+              format.format(s.zones),
+              format.format(s.facilities),
+              format.format(s.total_capacity),
+              s.population_date,
+            )}
           </dd>
         </dl>
-        <p class="note">
-          Prototipo. Distancias a pie desde cada sección censal por la red peatonal de OpenStreetMap. Médicos según la
-          plantilla orgánica del SERMAS (plazas dotadas). Incluye los centros de salud de los municipios vecinos y a su población (círculos huecos en el mapa).
-        </p>
+        <p class="note">{t.note}</p>
       </details>
     {/if}
   </aside>
@@ -459,9 +444,41 @@
     min-height: 0;
   }
 
+  .title {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
   h1 {
     font-size: 1.15rem;
     margin: 0 0 0.35rem;
+  }
+
+  .lang {
+    display: flex;
+    flex: none;
+    border: 1px solid rgb(127 127 127 / 0.4);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .lang button {
+    font: inherit;
+    font-size: 0.75rem;
+    padding: 0.15rem 0.45rem;
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.7;
+  }
+
+  .lang button[aria-pressed='true'] {
+    background: #3a7ca5;
+    color: #ffffff;
+    opacity: 1;
   }
 
   .intro {

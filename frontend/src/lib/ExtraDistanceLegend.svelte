@@ -1,26 +1,27 @@
 <script lang="ts">
+  import { i18n, numberFormat } from './i18n.svelte'
   import { EXTRA_DISTANCE_CLASSES } from './scale'
 
-  const format = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
+  let format = $derived(numberFormat({ useGrouping: 'always' }))
+  let t = $derived(i18n.t.extra)
 
-  // User-facing text stays in Spanish (D13)
   function label(i: number): string {
     const from = EXTRA_DISTANCE_CLASSES[i].from
     const next = EXTRA_DISTANCE_CLASSES[i + 1]?.from
-    if (from === 0) return 'Le toca el centro más cercano'
-    if (next === undefined) return `Más de ${format.format(from)} m de más`
-    return `${format.format(from === 1 ? 0 : from)} – ${format.format(next)} m de más`
+    if (from === 0) return t.nearest
+    if (next === undefined) return t.moreThan(format.format(from))
+    return t.range(format.format(from === 1 ? 0 : from), format.format(next))
   }
 </script>
 
 <div class="legend">
-  <p class="title">Distancia de más al centro asignado</p>
+  <p class="title">{t.title}</p>
   <ul>
     {#each EXTRA_DISTANCE_CLASSES as c, i (c.from)}
       <li><span class="swatch" style:background={c.colour}></span> {label(i)}</li>
     {/each}
   </ul>
-  <p class="note">Frente al centro más cercano, según la zona básica de salud de cada sección.</p>
+  <p class="note">{t.note}</p>
 </div>
 
 <style>

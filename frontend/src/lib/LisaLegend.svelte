@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Cluster } from './data'
+  import { i18n, numberFormat } from './i18n.svelte'
   import { LISA_COLOURS } from './scale'
 
   interface Props {
@@ -8,22 +9,13 @@
   }
 
   let { counts, unitLabel }: Props = $props()
-  const format = new Intl.NumberFormat('es-ES')
-
-  // User-facing text stays in Spanish (D13)
-  const LABELS: Record<Cluster, string> = {
-    'low-low': 'Bolsa de mal acceso (bajo-bajo)',
-    'low-high': 'Islote mal servido (bajo-alto)',
-    'high-low': 'Islote bien servido (alto-bajo)',
-    'high-high': 'Zona bien servida (alto-alto)',
-    not_significant: 'No significativo',
-  }
+  let format = $derived(numberFormat())
 </script>
 
 <div class="legend">
-  <p class="title">Agrupaciones LISA (p ≤ 0,05)</p>
+  <p class="title">{i18n.t.lisa.title}</p>
   <ul>
-    {#each Object.entries(LABELS) as [cluster, label] (cluster)}
+    {#each Object.entries(i18n.t.lisa.clusters) as [cluster, label] (cluster)}
       <li>
         <span class="swatch" style:background={LISA_COLOURS[cluster as Cluster]}></span>
         {label}

@@ -2,6 +2,7 @@
   import { fade, fly } from 'svelte/transition'
   import AgeTable from './AgeTable.svelte'
   import type { CityData } from './data'
+  import { i18n } from './i18n.svelte'
   import IncomeChart from './IncomeChart.svelte'
   import type { StoryStep } from './story'
 
@@ -17,6 +18,8 @@
   let { steps, data, indicator, index = $bindable(), onclose }: Props = $props()
 
   let step = $derived(steps[index])
+  let text = $derived(step.text[i18n.lang])
+  let t = $derived(i18n.t.story)
   let last = $derived(index === steps.length - 1)
   let income = $derived(data.summary.income ? data.summary.income.measures[data.summary.income.main] : undefined)
 
@@ -34,24 +37,23 @@
 
 <svelte:window {onkeydown} />
 
-<!-- User-facing text stays in Spanish (D13) -->
-<section class="card" aria-label="Recorrido guiado" transition:fly={{ y: 24, duration: 300 }}>
+<section class="card" aria-label={t.label} transition:fly={{ y: 24, duration: 300 }}>
   <header>
     <span class="counter">{index + 1} / {steps.length}</span>
-    <button class="close" onclick={onclose} aria-label="Cerrar el recorrido">×</button>
+    <button class="close" onclick={onclose} aria-label={t.close}>×</button>
   </header>
 
   {#key index}
     <div class="content" in:fade={{ duration: 350, delay: 100 }}>
-      <h2>{step.title}</h2>
-      {#each step.paragraphs(data) as paragraph, i (i)}
+      <h2>{text.title}</h2>
+      {#each text.paragraphs(data) as paragraph, i (i)}
         <p>{paragraph}</p>
       {/each}
       {#if step.chart === 'income' && income && income.indicators[indicator]}
         <IncomeChart
           means={income.indicators[indicator].quantile_means}
           incomes={income.quantile_income}
-          yLabel="Médicos / 10 000 hab."
+          yLabel={i18n.t.chart.yLabel}
         />
       {:else if step.chart === 'ages' && data.summary.age_groups}
         <AgeTable ages={data.summary.age_groups} {indicator} />
@@ -60,24 +62,24 @@
   {/key}
 
   <footer>
-    <div class="dots" role="tablist" aria-label="Pasos">
+    <div class="dots" role="tablist" aria-label={t.steps}>
       {#each steps as s, i (i)}
         <button
           class="dot"
           class:active={i === index}
           role="tab"
           aria-selected={i === index}
-          aria-label={s.title}
+          aria-label={s.text[i18n.lang].title}
           onclick={() => go(i)}
         ></button>
       {/each}
     </div>
     <div class="nav">
-      <button onclick={() => go(index - 1)} disabled={index === 0}>Anterior</button>
+      <button onclick={() => go(index - 1)} disabled={index === 0}>{t.previous}</button>
       {#if last}
-        <button class="primary" onclick={onclose}>Explorar el mapa</button>
+        <button class="primary" onclick={onclose}>{t.explore}</button>
       {:else}
-        <button class="primary" onclick={() => go(index + 1)}>Siguiente</button>
+        <button class="primary" onclick={() => go(index + 1)}>{t.next}</button>
       {/if}
     </div>
   </footer>

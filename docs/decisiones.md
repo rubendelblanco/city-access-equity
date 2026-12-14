@@ -148,7 +148,7 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 ## D13 · Idioma: desarrollo en inglés, documentación en español
 - **Fecha:** 2026-11-19
 - **Estado:** aceptada
-- **Decisión:** todo lo relativo al desarrollo va **siempre en inglés**: código, identificadores, comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama. La documentación (`docs/`, CLAUDE.md) y los textos visibles de la interfaz van en español. *El README pasa al inglés en [D30](#d30).*
+- **Decisión:** todo lo relativo al desarrollo va **siempre en inglés**: código, identificadores, comentarios, docstrings, mensajes de log y error, tests, endpoints y campos de la API, claves de configuración, mensajes de commit y nombres de rama. La documentación (`docs/`, CLAUDE.md) y los textos visibles de la interfaz van en español. *El README pasa al inglés en [D30](#d30). La interfaz pasa a estar en español e inglés en [D33](#d33).*
 - **Motivo:** convención estándar del desarrollo de software. Facilita reutilizar el código, que lo lean otras personas y usarlo como portfolio.
 - **Consecuencia:** el paquete pasa a llamarse `city_resources` (antes `recursos_ciudad`) y sus subpaquetes se renombran (`modelos` → `models`, `datos` → `sources`, `almacen` → `storage`, `ciudades` → `cities`).
 
@@ -456,3 +456,12 @@ Cada decisión lleva un ancla fija (`<a id="d3"></a>`) para poder enlazarla desd
 - **Decisión:** el mapa se publica también como web estática en GitHub Pages (https://rubendelblanco.github.io/city-access-equity/). Una GitHub Action (`.github/workflows/pages.yml`) descarga los datos de la release `data`, como la de la imagen Docker ([D31](#d31)), compila el frontend con la ruta base del repositorio (`vite build --base=/city-access-equity/`) y lo despliega. El frontend construye las rutas de los datos a partir de `import.meta.env.BASE_URL`, así que funciona igual en la raíz de un dominio (Docker, desarrollo) que bajo una subruta (Pages). Se ejecuta cuando cambia el frontend, o a mano después de subir datos nuevos.
 - **Motivo:** quien visita el repositorio puede ver el mapa con un clic, sin Docker ni servidor propio. Es gratis para repositorios públicos y no hay nada que mantener. La imagen Docker sigue siendo la forma de desplegarlo en una infraestructura propia.
 - **Alternativas:** Cloudflare Pages o Netlify (requieren otra cuenta y no aportan nada para una web de este tamaño); un servidor propio con la imagen Docker (coste y mantenimiento sin necesidad mientras no haya API a demanda).
+
+<a id="d33"></a>
+
+## D33 · Interfaz en español e inglés
+- **Fecha:** 2026-12-14
+- **Estado:** aceptada (provisional)
+- **Decisión:** el mapa tiene un selector ES/EN. Los textos de la interfaz salen de dos diccionarios con la misma forma (`frontend/src/i18n/es.ts`, la referencia, y `en.ts`, tipado contra él para que no falte ninguna clave), y el recorrido guiado de cada ciudad guarda el texto de cada paso en los dos idiomas (`frontend/src/stories/madrid.ts`), mientras que la vista del mapa, el foco y el gráfico de cada paso son comunes. Los números se formatean según el idioma (`es-ES` o `en-GB`). Al abrir el mapa se usa, por orden: `?lang=` en la URL (para enlaces compartidos), la última elección guardada en el navegador y el idioma del navegador (español si empieza por `es`, inglés si no). Los nombres de lugares, barrios y centros no se traducen.
+- **Motivo:** el repositorio es público y su README está en inglés ([D30](#d30)); quien llega desde él no tiene por qué leer español. Con dos idiomas y unos cien textos, un módulo propio de unas decenas de líneas basta.
+- **Alternativas descartadas por ahora:** una librería de internacionalización (svelte-i18n, Paraglide), que tendrá sentido si se añaden más idiomas o formas plurales complejas; traducir solo el panel y dejar el recorrido en español.

@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Plot from '@observablehq/plot'
+  import { i18n, numberFormat } from './i18n.svelte'
 
   interface Props {
     // Mean of the shown value per income quintile, poorest first (section 2.3)
@@ -12,14 +13,14 @@
   let { means, incomes, yLabel }: Props = $props()
   let container: HTMLDivElement | undefined = $state()
 
-  const formatEuros = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 })
-  const formatValue = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 })
+  let formatEuros = $derived(numberFormat({ maximumFractionDigits: 0 }))
+  let formatValue = $derived(numberFormat({ maximumFractionDigits: 1 }))
 
   $effect(() => {
     if (!container) return
-    // User-facing labels stay in Spanish (D13)
+    const t = i18n.t.chart
     const data = means.map((value, i) => ({
-      quintile: `${i + 1}.º\n${formatEuros.format(incomes[i])} €`,
+      quintile: `${t.quintile(i + 1)}\n${t.euros(formatEuros.format(incomes[i]))}`,
       value,
     }))
     const chart = Plot.plot({

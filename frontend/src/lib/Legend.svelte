@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { i18n, numberFormat } from './i18n.svelte'
   import { NO_ACCESS_COLOUR, PALETTE, type Classes } from './scale'
 
   interface Props {
@@ -6,7 +7,7 @@
   }
 
   let { classes }: Props = $props()
-  const format = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 })
+  let format = $derived(numberFormat({ maximumFractionDigits: 2 }))
 
   // Labels for each colour: [lower, upper) ranges between the class breaks.
   let rows = $derived.by(() => {
@@ -19,9 +20,9 @@
 </script>
 
 <div class="legend">
-  <p class="title">Médicos por 10 000 hab.</p>
+  <p class="title">{i18n.t.legend.title}</p>
   <ul>
-    <li><span class="swatch" style:background={NO_ACCESS_COLOUR}></span> Sin centro a su alcance</li>
+    <li><span class="swatch" style:background={NO_ACCESS_COLOUR}></span> {i18n.t.legend.noAccess}</li>
     {#each rows as row (row.colour)}
       <li><span class="swatch" style:background={row.colour}></span> {row.label}</li>
     {/each}
